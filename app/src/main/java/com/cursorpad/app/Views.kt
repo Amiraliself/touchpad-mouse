@@ -8,7 +8,6 @@ import android.graphics.CornerPathEffect
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import android.view.MotionEvent
@@ -18,6 +17,7 @@ import kotlin.math.hypot
 
 class PadTheme(
     val name: String,
+    val en: String,
     val top: Int,
     val bottom: Int,
     val border: Int,
@@ -27,24 +27,42 @@ class PadTheme(
 
 object Themes {
     val pad = listOf(
-        PadTheme("نیمه‌شب", 0xF0343C58.toInt(), 0xF0131724.toInt(), 0x66AFC3FF, 0xFF7AA2FF.toInt(), false),
-        PadTheme("گرافیت", 0xF03C3C3C.toInt(), 0xF0151515.toInt(), 0x66D0D0D0, 0xFFBDBDBD.toInt(), false),
-        PadTheme("زمرد", 0xF0145A40.toInt(), 0xF0062014.toInt(), 0x6672E3A8, 0xFF4ADE80.toInt(), false),
-        PadTheme("یاقوت", 0xF06A1B28.toInt(), 0xF021070B.toInt(), 0x66FF8A9B, 0xFFF87171.toInt(), false),
-        PadTheme("بنفش", 0xF0522E86.toInt(), 0xF01A0E33.toInt(), 0x66D2A8FF, 0xFFC084FC.toInt(), false),
-        PadTheme("کهربا", 0xF0704A12.toInt(), 0xF0241605.toInt(), 0x66FFD27A, 0xFFFBBF24.toInt(), false),
-        PadTheme("اقیانوس", 0xF0125A70.toInt(), 0xF0041D28.toInt(), 0x667FE6FF, 0xFF22D3EE.toInt(), false),
-        PadTheme("صورتی", 0xF0722450.toInt(), 0xF0240916.toInt(), 0x66FF9FD0, 0xFFF472B6.toInt(), false),
-        PadTheme("شیشه‌ای", 0xF0F0F3FA.toInt(), 0xF0BFC8DE.toInt(), 0x99FFFFFF.toInt(), 0xFF3B5BDB.toInt(), true)
+        PadTheme("نیمه‌شب", "Midnight", 0xF0273248.toInt(), 0xF0141A29.toInt(), 0x668FA3C8.toInt(), 0xFF7CA6FF.toInt(), false),
+        PadTheme("گرافیت", "Graphite", 0xF03A3D42.toInt(), 0xF0191B1E.toInt(), 0x66C9CDD3.toInt(), 0xFFB6BBC4.toInt(), false),
+        PadTheme("زغال", "Carbon", 0xF0222222.toInt(), 0xF00B0B0B.toInt(), 0x66888888.toInt(), 0xFFE5E5E5.toInt(), false),
+        PadTheme("زمرد", "Emerald", 0xF0145A40.toInt(), 0xF0062014.toInt(), 0x6672E3A8.toInt(), 0xFF4ADE80.toInt(), false),
+        PadTheme("جنگل", "Forest", 0xF0243B2A.toInt(), 0xF0101C14.toInt(), 0x669FD0A8.toInt(), 0xFF86D095.toInt(), false),
+        PadTheme("نعنا", "Mint", 0xF0B9EBDD.toInt(), 0xF08ACFBB.toInt(), 0x99FFFFFF.toInt(), 0xFF0F8F73.toInt(), true),
+        PadTheme("اقیانوس", "Ocean", 0xF0125A70.toInt(), 0xF0041D28.toInt(), 0x667FE6FF.toInt(), 0xFF22D3EE.toInt(), false),
+        PadTheme("آسمان", "Sky", 0xF0CFE6FB.toInt(), 0xF09FC8F0.toInt(), 0x99FFFFFF.toInt(), 0xFF1F6FD1.toInt(), true),
+        PadTheme("یخ", "Ice", 0xF0EAF3F8.toInt(), 0xF0C4D6E0.toInt(), 0xCCFFFFFF.toInt(), 0xFF4B7C99.toInt(), true),
+        PadTheme("شیشه‌ای", "Glass", 0xF0F0F3FA.toInt(), 0xF0BFC8DE.toInt(), 0x99FFFFFF.toInt(), 0xFF3B5BDB.toInt(), true),
+        PadTheme("یاقوت", "Ruby", 0xF06A1B28.toInt(), 0xF021070B.toInt(), 0x66FF8A9B.toInt(), 0xFFF87171.toInt(), false),
+        PadTheme("گیلاس", "Cherry", 0xF08C1D3B.toInt(), 0xF03B0A18.toInt(), 0x66FFA3B8.toInt(), 0xFFFF5C7C.toInt(), false),
+        PadTheme("لاوا", "Lava", 0xF0A8381C.toInt(), 0xF02D0F06.toInt(), 0x66FFB08A.toInt(), 0xFFFF8A4C.toInt(), false),
+        PadTheme("نارنجی", "Orange", 0xF0D9660E.toInt(), 0xF0452006.toInt(), 0x66FFC38A.toInt(), 0xFFFFA64D.toInt(), false),
+        PadTheme("کهربا", "Amber", 0xF0704A12.toInt(), 0xF0241605.toInt(), 0x66FFD27A.toInt(), 0xFFFBBF24.toInt(), false),
+        PadTheme("طلایی", "Gold", 0xF0D9B95B.toInt(), 0xF09C7A22.toInt(), 0x99FFF2C2.toInt(), 0xFF6B4E00.toInt(), true),
+        PadTheme("شنی", "Sand", 0xF0EFE2CB.toInt(), 0xF0D3BE98.toInt(), 0xAAFFFFFF.toInt(), 0xFF8A6A3B.toInt(), true),
+        PadTheme("قهوه‌ای", "Coffee", 0xF05A3D2B.toInt(), 0xF021140C.toInt(), 0x66E0B898.toInt(), 0xFFD9A066.toInt(), false),
+        PadTheme("صورتی", "Pink", 0xF0722450.toInt(), 0xF0240916.toInt(), 0x66FF9FD0.toInt(), 0xFFF472B6.toInt(), false),
+        PadTheme("رز", "Rose", 0xF0F6D5DC.toInt(), 0xF0E7A9B8.toInt(), 0xAAFFFFFF.toInt(), 0xFFC2416B.toInt(), true),
+        PadTheme("بنفش", "Violet", 0xF0522E86.toInt(), 0xF01A0E33.toInt(), 0x66D2A8FF.toInt(), 0xFFC084FC.toInt(), false),
+        PadTheme("یاسی", "Lilac", 0xF0E3DAF5.toInt(), 0xF0BFAEE3.toInt(), 0xAAFFFFFF.toInt(), 0xFF6B4FB3.toInt(), true),
+        PadTheme("لیمویی", "Lime", 0xF0C6E36B.toInt(), 0xF08DB32C.toInt(), 0xAAFFFFFF.toInt(), 0xFF3F5E00.toInt(), true),
+        PadTheme("فیروزه‌ای", "Turquoise", 0xF0149E94.toInt(), 0xF0064D49.toInt(), 0x66A5F5EE.toInt(), 0xFF5EEAD4.toInt(), false),
+        PadTheme("آبی", "Blue", 0xF01F4FA8.toInt(), 0xF00B1D45.toInt(), 0x6694B8FF.toInt(), 0xFF5B9BFF.toInt(), false),
+        PadTheme("سفید", "White", 0xF0FFFFFF.toInt(), 0xF0E6E8EC.toInt(), 0xCCDADDE3.toInt(), 0xFF2563EB.toInt(), true)
     )
 
+    /** رنگ‌های انیمیشن کلیک */
     val accents = intArrayOf(
-        0xFF7AA2FF.toInt(),
-        0xFF4ADE80.toInt(),
-        0xFFF87171.toInt(),
-        0xFFFBBF24.toInt(),
-        0xFFC084FC.toInt(),
-        0xFF22D3EE.toInt()
+        0xFF3B82F6.toInt(),
+        0xFF22C55E.toInt(),
+        0xFFEF4444.toInt(),
+        0xFFFACC15.toInt(),
+        0xFFF97316.toInt(),
+        0xFF06B6D4.toInt()
     )
 }
 
@@ -66,18 +84,26 @@ object CursorPainter {
         0f, 0f, 0f, 15.8f, 3.5f, 12.6f, 5.9f, 18.2f, 8.5f, 17.1f, 6.2f, 11.7f, 11f, 11.4f
     )
 
-    // برای پیش‌نمایش: شکل را وسط کادر می‌آورد
     fun offX(shape: Int, size: Float): Float = if (shape <= 2) -size * 0.2f else 0f
 
     fun offY(shape: Int, size: Float): Float = if (shape <= 3) -size * 0.5f else 0f
+
+    /** رنگ حاشیه: برای رنگ‌های روشن مشکی و برای رنگ‌های تیره سفید */
+    fun edgeFor(c: Int): Int {
+        val r = (c shr 16) and 255
+        val g = (c shr 8) and 255
+        val b = c and 255
+        val lum = 0.299 * r + 0.587 * g + 0.114 * b
+        return if (lum > 150) Color.BLACK else Color.WHITE
+    }
 
     /**
      * شکل‌ها: 0 ویندوز، 1 مک، 2 فلش توخالی، 3 دست، 4 دایره، 5 نقطه، 6 ضربدر، 7 هدف
      * (x, y) نقطه‌ی کلیک است.
      */
-    fun draw(c: Canvas, shape: Int, black: Boolean, shadow: Boolean, size: Float, x: Float, y: Float) {
-        val main = if (black) Color.BLACK else Color.WHITE
-        val edge = if (black) Color.WHITE else Color.BLACK
+    fun draw(c: Canvas, shape: Int, fill: Int, shadow: Boolean, size: Float, x: Float, y: Float) {
+        val main = fill or 0xFF000000.toInt()
+        val edge = edgeFor(main)
         val w = (size * 0.07f).coerceAtLeast(1.4f)
         if (shadow) {
             val o = size * 0.07f + 1f
@@ -187,11 +213,11 @@ object CursorPainter {
 /** پنجره‌ی تمام‌صفحه‌ی غیرقابل‌لمس که فقط نشانگر را می‌کشد. */
 class CursorView(ctx: Context) : View(ctx) {
     var shape = 0
-    var black = false
+    var fillColor = Color.WHITE
     var shadow = true
     var sizePx = 60f
     var animStyle = 1
-    var animColor = 0xFF7AA2FF.toInt()
+    var animColor = 0xFF3B82F6.toInt()
 
     private var cx = 0f
     private var cy = 0f
@@ -218,7 +244,7 @@ class CursorView(ctx: Context) : View(ctx) {
                 canvas.drawCircle(x, y, sizePx * (0.15f + pulse * 0.6f), disc)
             }
         }
-        CursorPainter.draw(canvas, shape, black, shadow, sizePx, x, y)
+        CursorPainter.draw(canvas, shape, fillColor, shadow, sizePx, x, y)
     }
 
     fun moveTo(x: Float, y: Float) {
@@ -389,11 +415,9 @@ class TouchpadView(ctx: Context, private val lst: PadListener) : View(ctx) {
             canvas.drawText("کلیک راست", rect.centerX(), rect.centerY() + 4f * d, txt)
         }
 
-        val gc0 = t.accent and 0x00FFFFFF
-        val gc = gc0 or 0x77000000
+        glow.color = (t.accent and 0x00FFFFFF) or 0x66000000
         for (i in 0 until fn) {
-            glow.shader = RadialGradient(fx[i], fy[i], 56f * d, gc, gc0, Shader.TileMode.CLAMP)
-            canvas.drawCircle(fx[i], fy[i], 56f * d, glow)
+            canvas.drawCircle(fx[i], fy[i], 24f * d, glow)
         }
 
         rect.set(d, d, w - d, h - d)
