@@ -39,9 +39,10 @@ class Prefs(ctx: Context) {
         get() = prefs.getInt("shape", 0)
         set(v) { putI("shape", v) }
 
-    var black: Boolean
-        get() = prefs.getBoolean("black", false)
-        set(v) { putB("black", v) }
+    /** رنگ نشانگر به صورت ARGB (پیش‌فرض سفید) */
+    var cursorColor: Int
+        get() = prefs.getInt("cursorColor", -1)
+        set(v) { putI("cursorColor", v) }
 
     var sizeDp: Int
         get() = prefs.getInt("sizeDp", 24)
