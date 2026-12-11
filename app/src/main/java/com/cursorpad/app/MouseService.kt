@@ -37,6 +37,7 @@ class MouseService : AccessibilityService(), PadListener {
         var instance: MouseService? = null
 
         private const val ACTION_TOGGLE = "com.cursorpad.app.TOGGLE"
+        private const val ACTION_DISMISSED = "com.cursorpad.app.NOTIF_DISMISSED"
         private const val CHANNEL = "cursorpad_channel"
         private const val NOTIF_ID = 7
     }
@@ -59,7 +60,14 @@ class MouseService : AccessibilityService(), PadListener {
 
     private val toggleReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            st.enabled = !st.enabled
+            if (!this@MouseService::st.isInitialized) return
+            when (intent?.action) {
+                ACTION_TOGGLE -> st.enabled = !st.enabled
+                ACTION_DISMISSED -> handler.postDelayed({
+                    notifKey = -1
+                    updateNotification()
+                }, 1500L)
+            }
         }
     }
 
@@ -124,20 +132,24 @@ class MouseService : AccessibilityService(), PadListener {
         super.onDestroy()
     }
 
-    @Suppress("DEPRECATION")
     private fun shutdown() {
         if (::st.isInitialized) {
             st.prefs.unregisterOnSharedPreferenceChangeListener(prefListener)
         }
         runCatching { unregisterReceiver(toggleReceiver) }
         removeOverlays()
-        runCatching { stopForeground(true) }
+        runCatching {
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.cancel(NOTIF_ID)
+        }
         notifKey = -1
         instance = null
     }
 
     private fun registerToggle() {
-        val f = IntentFilter(ACTION_TOGGLE)
+        val f = IntentFilter()
+        f.addAction(ACTION_TOGGLE)
+        f.addAction(ACTION_DISMISSED)
         runCatching {
             if (Build.VERSION.SDK_INT >= 33) {
                 registerReceiver(toggleReceiver, f, Context.RECEIVER_NOT_EXPORTED)
@@ -161,19 +173,33 @@ class MouseService : AccessibilityService(), PadListener {
         }
     }
 
+    /** اعلان را دوباره می‌سازد (بعد از باز شدن برنامه یا دادن اجازه‌ی اعلان) */
+    fun refreshNotification() {
+        handler.post {
+            if (!::st.isInitialized) return@post
+            notifKey = -1
+            updateNotification()
+        }
+    }
+
     @Suppress("DEPRECATION")
     private fun updateNotification() {
-        val en = st.lang == "en"
-        val key = (if (st.notif) 2 else 0) + (if (st.enabled) 1 else 0) + (if (en) 4 else 0)
-        if (key == notifKey) return
-        notifKey = key
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (!st.notif) {
-            runCatching { stopForeground(true) }
+            nm.cancel(NOTIF_ID)
+            notifKey = -1
             return
         }
+        if (!nm.areNotificationsEnabled()) {
+            notifKey = -1
+            return
+        }
+        val en = st.lang == "en"
+        val on = st.enabled
+        val key = (if (on) 1 else 0) + (if (en) 2 else 0)
+        if (key == notifKey) return
         runCatching {
-            val title = if (en) "Touchpad Mouse" else "نشانگر موس"
-            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val title = if (en) "Mouse Pointer" else "نشانگر موس"
             nm.createNotificationChannel(
                 NotificationChannel(CHANNEL, title, NotificationManager.IMPORTANCE_LOW)
             )
@@ -184,7 +210,9 @@ class MouseService : AccessibilityService(), PadListener {
             val tog = PendingIntent.getBroadcast(
                 this, 1, Intent(ACTION_TOGGLE).setPackage(packageName), flags
             )
-            val on = st.enabled
+            val dismiss = PendingIntent.getBroadcast(
+                this, 2, Intent(ACTION_DISMISSED).setPackage(packageName), flags
+            )
             val text = if (en) (if (on) "On" else "Off") else (if (on) "روشن است" else "خاموش است")
             val act = if (en) (if (on) "Turn off" else "Turn on") else (if (on) "خاموش کردن" else "روشن کردن")
             val n = Notification.Builder(this, CHANNEL)
@@ -192,11 +220,14 @@ class MouseService : AccessibilityService(), PadListener {
                 .setContentTitle(title)
                 .setContentText(text)
                 .setContentIntent(open)
+                .setDeleteIntent(dismiss)
                 .setOngoing(true)
+                .setShowWhen(false)
+                .setCategory(Notification.CATEGORY_SERVICE)
                 .addAction(R.drawable.ic_tile, act, tog)
                 .build()
-            val ok = runCatching { startForeground(NOTIF_ID, n) }.isSuccess
-            if (!ok) nm.notify(NOTIF_ID, n)
+            nm.notify(NOTIF_ID, n)
+            notifKey = key
         }
     }
 
@@ -284,7 +315,7 @@ class MouseService : AccessibilityService(), PadListener {
         val dens = resources.displayMetrics.density
         cursor?.let {
             it.shape = st.shape
-            it.black = st.black
+            it.fillColor = st.cursorColor
             it.shadow = st.shadow
             it.sizePx = st.sizeDp * dens
             it.animStyle = st.clickAnim
