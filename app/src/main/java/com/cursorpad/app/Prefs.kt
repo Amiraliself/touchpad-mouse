@@ -35,6 +35,11 @@ class Prefs(ctx: Context) {
         get() = prefs.getString("lang", "fa") ?: "fa"
         set(v) { prefs.edit().putString("lang", v).apply() }
 
+    /** حالت نمایش برنامه: 0 سیستم، 1 روشن، 2 تیره */
+    var themeMode: Int
+        get() = prefs.getInt("themeMode", 0)
+        set(v) { putI("themeMode", v) }
+
     var shape: Int
         get() = prefs.getInt("shape", 0)
         set(v) { putI("shape", v) }
@@ -130,6 +135,11 @@ class Prefs(ctx: Context) {
     fun reset() {
         val l = lang
         val w = welcomeDone
-        prefs.edit().clear().putString("lang", l).putBoolean("welcomeDone", w).apply()
+        val t = themeMode
+        prefs.edit().clear()
+            .putString("lang", l)
+            .putBoolean("welcomeDone", w)
+            .putInt("themeMode", t)
+            .apply()
     }
 }
