@@ -13,28 +13,24 @@
                 android:endX="108"
                 android:endY="108"
                 android:type="linear">
-                <item android:offset="0" android:color="#FF4338CA" />
-                <item android:offset="0.55" android:color="#FF9333EA" />
-                <item android:offset="1" android:color="#FFEC4899" />
+                <item android:offset="0" android:color="#FFFF9F0A" />
+                <item android:offset="1" android:color="#FFFF375F" />
             </gradient>
         </aapt:attr>
     </path>
     <path
-        android:fillColor="#22FFFFFF"
-        android:pathData="M84,2 A34,34 0 1 1 83.9,2 Z" />
-    <path
-        android:fillColor="#33FFFFFF"
-        android:strokeColor="#AAFFFFFF"
+        android:fillColor="#38FFFFFF"
+        android:strokeColor="#D2FFFFFF"
         android:strokeWidth="2"
         android:pathData="M30,56 H78 A8,8 0 0 1 86,64 V82 A8,8 0 0 1 78,90 H30 A8,8 0 0 1 22,82 V64 A8,8 0 0 1 30,56 Z" />
     <path
-        android:strokeColor="#AAFFFFFF"
+        android:strokeColor="#D2FFFFFF"
         android:strokeWidth="2.5"
         android:strokeLineCap="round"
         android:pathData="M44,63 H64" />
     <path
         android:fillColor="#FFFFFFFF"
-        android:strokeColor="#FF1B1F3B"
+        android:strokeColor="#FF1C1C1E"
         android:strokeWidth="2.2"
         android:strokeLineJoin="round"
         android:pathData="M40,16 L40,45.7 L47,39.2 L51.9,50.6 L56.9,48.4 L52.1,37.2 L61.2,37.2 Z" />
