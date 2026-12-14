@@ -17,10 +17,24 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -28,25 +42,40 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -63,12 +92,51 @@ val LocalLang = compositionLocalOf { "fa" }
 @Composable
 fun tr(fa: String, en: String): String = if (LocalLang.current == "en") en else fa
 
+// ---------- فونت ----------
+
+private val Vazir = FontFamily(
+    Font(R.font.vazirmatn_regular, FontWeight.Normal),
+    Font(R.font.vazirmatn_medium, FontWeight.Medium),
+    Font(R.font.vazirmatn_semibold, FontWeight.SemiBold),
+    Font(R.font.vazirmatn_bold, FontWeight.Bold),
+    Font(R.font.vazirmatn_extrabold, FontWeight.ExtraBold)
+)
+
+private fun appTypography(): Typography {
+    val d = Typography()
+    return d.copy(
+        titleLarge = d.titleLarge.copy(fontFamily = Vazir),
+        titleMedium = d.titleMedium.copy(fontFamily = Vazir),
+        headlineSmall = d.headlineSmall.copy(fontFamily = Vazir),
+        bodyLarge = d.bodyLarge.copy(fontFamily = Vazir),
+        bodyMedium = d.bodyMedium.copy(fontFamily = Vazir),
+        labelLarge = d.labelLarge.copy(fontFamily = Vazir)
+    )
+}
+
 // ---------- رنگ‌ها ----------
 
-private val Page = Color(0xFFF2F2F7)
-private val Ink = Color(0xFF1C1C1E)
-private val Mute = Color(0xFF8E8E93)
-private val Hair = Color(0xFFE5E5EA)
+class Pal(
+    val dark: Boolean,
+    val page: Color,
+    val card: Color,
+    val ink: Color,
+    val mute: Color,
+    val hair: Color,
+    val seg: Color
+)
+
+private val LightPal = Pal(
+    false, Color(0xFFF2F2F7), Color.White, Color(0xFF1C1C1E),
+    Color(0xFF8E8E93), Color(0xFFE5E5EA), Color(0xFFEFEFF4)
+)
+private val DarkPal = Pal(
+    true, Color(0xFF000000), Color(0xFF1C1C1E), Color(0xFFFFFFFF),
+    Color(0xFF98989F), Color(0xFF38383A), Color(0xFF2C2C2E)
+)
+
+val LocalPal = compositionLocalOf { LightPal }
+
 private val Blue = Color(0xFF007AFF)
 private val Green = Color(0xFF34C759)
 private val Orange = Color(0xFFFF9500)
@@ -119,6 +187,19 @@ private fun hsvOf(c: Int): FloatArray {
     return a
 }
 
+/** فشرده شدن نرم هنگام لمس */
+fun Modifier.bounce(onClick: () -> Unit): Modifier = composed {
+    val src = remember { MutableInteractionSource() }
+    val pressed by src.collectIsPressedAsState()
+    val s by animateFloatAsState(if (pressed) 0.95f else 1f, tween(110), label = "bounce")
+    this
+        .graphicsLayer {
+            scaleX = s
+            scaleY = s
+        }
+        .clickable(interactionSource = src, indication = null) { onClick() }
+}
+
 // ---------- اکتیویتی ----------
 
 class MainActivity : ComponentActivity() {
@@ -140,24 +221,48 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.light(0, 0),
-            navigationBarStyle = SystemBarStyle.light(0xFFFFFFFF.toInt(), 0xFFFFFFFF.toInt())
-        )
+        enableEdgeToEdge()
         val prefs = Prefs(this)
         if (prefs.notif) askNotif()
         setContent {
             var lang by remember { mutableStateOf(prefs.lang) }
+            var themeMode by remember { mutableIntStateOf(prefs.themeMode) }
+            val sysDark = isSystemInDarkTheme()
+            val dark = when (themeMode) {
+                1 -> false
+                2 -> true
+                else -> sysDark
+            }
+            LaunchedEffect(dark) {
+                enableEdgeToEdge(
+                    statusBarStyle = if (dark) SystemBarStyle.dark(0) else SystemBarStyle.light(0, 0),
+                    navigationBarStyle = if (dark) SystemBarStyle.dark(0xFF1C1C1E.toInt())
+                    else SystemBarStyle.light(0xFFFFFFFF.toInt(), 0xFFFFFFFF.toInt())
+                )
+            }
             CompositionLocalProvider(
                 LocalLang provides lang,
                 LocalLayoutDirection provides
                     (if (lang == "en") LayoutDirection.Ltr else LayoutDirection.Rtl)
             ) {
-                MaterialTheme(colorScheme = lightColorScheme(primary = Blue, surface = Color.White)) {
-                    App(prefs, tick.intValue, { l ->
-                        lang = l
-                        prefs.lang = l
-                    }, { askNotif() })
+                MaterialTheme(
+                    colorScheme = lightColorScheme(primary = Blue),
+                    typography = appTypography()
+                ) {
+                    ProvideTextStyle(TextStyle(fontFamily = Vazir)) {
+                        App(
+                            prefs, tick.intValue, dark, themeMode,
+                            { m ->
+                                themeMode = m
+                                prefs.themeMode = m
+                            },
+                            { l ->
+                                lang = l
+                                prefs.lang = l
+                            },
+                            { askNotif() }
+                        )
+                    }
                 }
             }
         }
@@ -173,25 +278,46 @@ class MainActivity : ComponentActivity() {
 // ---------- قالب کلی ----------
 
 @Composable
-fun App(p: Prefs, tick: Int, onLang: (String) -> Unit, askNotif: () -> Unit) {
+fun App(
+    p: Prefs,
+    tick: Int,
+    dark: Boolean,
+    themeMode: Int,
+    onTheme: (Int) -> Unit,
+    onLang: (String) -> Unit,
+    askNotif: () -> Unit
+) {
+    val target = if (dark) DarkPal else LightPal
+    val spec = tween<Color>(300)
+    val pal = Pal(
+        dark,
+        animateColorAsState(target.page, spec, label = "pg").value,
+        animateColorAsState(target.card, spec, label = "cd").value,
+        animateColorAsState(target.ink, spec, label = "ik").value,
+        animateColorAsState(target.mute, spec, label = "mt").value,
+        animateColorAsState(target.hair, spec, label = "hr").value,
+        animateColorAsState(target.seg, spec, label = "sg").value
+    )
     var tab by remember { mutableIntStateOf(0) }
     var welcome by remember { mutableStateOf(!p.welcomeDone) }
-    if (welcome) {
-        Welcome(onLang) {
-            p.welcomeDone = true
-            welcome = false
-        }
-    } else {
-        Column(Modifier.fillMaxSize().background(Page).statusBarsPadding()) {
-            TopBar(onLang)
-            Box(Modifier.weight(1f)) {
-                when (tab) {
-                    0 -> HomeTab(p, tick, askNotif)
-                    1 -> GuideTab()
-                    else -> SupportTab()
-                }
+    CompositionLocalProvider(LocalPal provides pal) {
+        if (welcome) {
+            Welcome(onLang) {
+                p.welcomeDone = true
+                welcome = false
             }
-            BottomBar(tab) { tab = it }
+        } else {
+            Column(Modifier.fillMaxSize().background(pal.page).statusBarsPadding()) {
+                TopBar(onLang)
+                Crossfade(targetState = tab, modifier = Modifier.weight(1f), label = "tabs") { t ->
+                    when (t) {
+                        0 -> HomeTab(p, tick, themeMode, onTheme, askNotif)
+                        1 -> GuideTab()
+                        else -> SupportTab()
+                    }
+                }
+                BottomBar(tab) { tab = it }
+            }
         }
     }
 }
@@ -208,6 +334,7 @@ fun Badge(emoji: String, c: Color, size: Dp = 32.dp, font: TextUnit = 17.sp, rad
 
 @Composable
 fun TopBar(onLang: (String) -> Unit) {
+    val pal = LocalPal.current
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -215,8 +342,8 @@ fun TopBar(onLang: (String) -> Unit) {
         Badge("🖱️", Blue, 48.dp, 26.sp, 14.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(tr("نشانگر موس", "Mouse Pointer"), color = Ink, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
-            Text(tr("موس و تاچ‌پد برای گوشی", "Mouse and touchpad for your phone"), color = Mute, fontSize = 13.sp)
+            Text(tr("نشانگر موس", "Mouse Pointer"), color = pal.ink, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
+            Text(tr("موس و تاچ‌پد برای گوشی", "Mouse and touchpad for your phone"), color = pal.mute, fontSize = 13.sp)
         }
         LangPill(LocalLang.current, onLang)
     }
@@ -224,18 +351,20 @@ fun TopBar(onLang: (String) -> Unit) {
 
 @Composable
 fun LangPill(lang: String, onLang: (String) -> Unit) {
+    val pal = LocalPal.current
     val shape = RoundedCornerShape(50)
-    Row(Modifier.clip(shape).background(Color.White).border(1.dp, Hair, shape).padding(2.dp)) {
+    Row(Modifier.clip(shape).background(pal.card).border(1.dp, pal.hair, shape).padding(2.dp)) {
         listOf("fa" to "فارسی", "en" to "EN").forEach { (code, label) ->
             val sel = lang == code
+            val bg by animateColorAsState(if (sel) Blue else Color.Transparent, label = "lang")
             Box(
                 Modifier
                     .clip(shape)
-                    .background(if (sel) Blue else Color.Transparent)
+                    .background(bg)
                     .clickable { onLang(code) }
                     .padding(horizontal = 12.dp, vertical = 5.dp)
             ) {
-                Text(label, color = if (sel) Color.White else Mute, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(label, color = if (sel) Color.White else pal.mute, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -243,29 +372,37 @@ fun LangPill(lang: String, onLang: (String) -> Unit) {
 
 @Composable
 fun BottomBar(sel: Int, onSel: (Int) -> Unit) {
+    val pal = LocalPal.current
     val items = listOf(
         Triple("⚙️", tr("تنظیمات", "Settings"), Blue),
         Triple("📖", tr("آموزش", "Guide"), Green),
         Triple("💬", tr("پشتیبانی", "Support"), Orange)
     )
-    Column(Modifier.fillMaxWidth().background(Color.White).navigationBarsPadding()) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Hair))
-        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.fillMaxWidth().background(pal.card).navigationBarsPadding()) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(pal.hair))
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
             items.forEachIndexed { i, item ->
                 val on = i == sel
+                val bg by animateColorAsState(
+                    if (on) item.third.copy(alpha = 0.14f) else Color.Transparent, label = "tabbg"
+                )
+                val sc by animateFloatAsState(if (on) 1.15f else 1f, label = "tabsc")
                 Column(
                     Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(if (on) item.third.copy(alpha = 0.12f) else Color.Transparent)
-                        .clickable { onSel(i) }
+                        .background(bg)
+                        .bounce { onSel(i) }
                         .padding(vertical = 7.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text(item.first, fontSize = 21.sp)
+                    Text(item.first, fontSize = (21f * sc).sp)
                     Text(
                         item.second,
-                        color = if (on) item.third else Mute,
+                        color = if (on) item.third else pal.mute,
                         fontSize = 12.sp,
                         fontWeight = if (on) FontWeight.Bold else FontWeight.Normal
                     )
@@ -279,16 +416,17 @@ fun BottomBar(sel: Int, onSel: (Int) -> Unit) {
 
 @Composable
 fun Group(title: String, content: @Composable ColumnScope.() -> Unit) {
+    val pal = LocalPal.current
     val shape = RoundedCornerShape(20.dp)
     Column(Modifier.fillMaxWidth()) {
         if (title.isNotBlank()) {
             Text(
-                title.uppercase(), color = Mute, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                title.uppercase(), color = pal.mute, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(start = 10.dp, end = 10.dp, bottom = 8.dp)
             )
         }
         Column(
-            Modifier.fillMaxWidth().shadow(1.dp, shape).clip(shape).background(Color.White),
+            Modifier.fillMaxWidth().shadow(1.dp, shape).clip(shape).background(pal.card),
             content = content
         )
     }
@@ -296,11 +434,13 @@ fun Group(title: String, content: @Composable ColumnScope.() -> Unit) {
 
 @Composable
 fun HDivider() {
-    Box(Modifier.fillMaxWidth().padding(start = 60.dp).height(1.dp).background(Hair))
+    val pal = LocalPal.current
+    Box(Modifier.fillMaxWidth().padding(start = 60.dp).height(1.dp).background(pal.hair))
 }
 
 @Composable
 fun ToggleRow(emoji: String, c: Color, title: String, sub: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+    val pal = LocalPal.current
     Row(
         Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -308,8 +448,8 @@ fun ToggleRow(emoji: String, c: Color, title: String, sub: String?, checked: Boo
         Badge(emoji, c)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f).padding(end = 8.dp)) {
-            Text(title, color = Ink, fontSize = 16.sp)
-            if (sub != null) Text(sub, color = Mute, fontSize = 13.sp, lineHeight = 19.sp)
+            Text(title, color = pal.ink, fontSize = 16.sp)
+            if (sub != null) Text(sub, color = pal.mute, fontSize = 13.sp, lineHeight = 21.sp)
         }
         Switch(
             checked = checked,
@@ -318,7 +458,7 @@ fun ToggleRow(emoji: String, c: Color, title: String, sub: String?, checked: Boo
                 checkedTrackColor = Green,
                 checkedThumbColor = Color.White,
                 checkedBorderColor = Color.Transparent,
-                uncheckedTrackColor = Color(0xFFE0E0E5),
+                uncheckedTrackColor = if (pal.dark) Color(0xFF3A3A3C) else Color(0xFFE0E0E5),
                 uncheckedThumbColor = Color.White,
                 uncheckedBorderColor = Color.Transparent
             )
@@ -336,13 +476,14 @@ fun SliderRow(
     range: ClosedFloatingPointRange<Float>,
     onChange: (Float) -> Unit
 ) {
+    val pal = LocalPal.current
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Badge(emoji, c)
             Spacer(Modifier.width(12.dp))
-            Text(title, color = Ink, fontSize = 16.sp, modifier = Modifier.weight(1f))
+            Text(title, color = pal.ink, fontSize = 16.sp, modifier = Modifier.weight(1f))
             if (valueText.isNotEmpty()) {
-                Text(valueText, color = Mute, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(valueText, color = pal.mute, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             }
         }
         Slider(
@@ -352,7 +493,7 @@ fun SliderRow(
             colors = SliderDefaults.colors(
                 thumbColor = Blue,
                 activeTrackColor = Blue,
-                inactiveTrackColor = Hair
+                inactiveTrackColor = pal.hair
             )
         )
     }
@@ -360,6 +501,7 @@ fun SliderRow(
 
 @Composable
 fun LinkRow(emoji: String, c: Color, title: String, sub: String?, onClick: () -> Unit) {
+    val pal = LocalPal.current
     Row(
         Modifier.fillMaxWidth().clickable { onClick() }.padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -367,47 +509,36 @@ fun LinkRow(emoji: String, c: Color, title: String, sub: String?, onClick: () ->
         Badge(emoji, c)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f).padding(end = 8.dp)) {
-            Text(title, color = Ink, fontSize = 16.sp)
-            if (sub != null) Text(sub, color = Mute, fontSize = 13.sp, lineHeight = 19.sp)
+            Text(title, color = pal.ink, fontSize = 16.sp)
+            if (sub != null) Text(sub, color = pal.mute, fontSize = 13.sp, lineHeight = 21.sp)
         }
-        Text(if (LocalLang.current == "en") "›" else "‹", color = Mute, fontSize = 24.sp)
-    }
-}
-
-@Composable
-fun LabelRow(emoji: String, c: Color, title: String, valueText: String) {
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Badge(emoji, c)
-        Spacer(Modifier.width(12.dp))
-        Text(title, color = Ink, fontSize = 16.sp, modifier = Modifier.weight(1f))
-        if (valueText.isNotEmpty()) {
-            Text(valueText, color = Mute, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-        }
+        Text(if (LocalLang.current == "en") "›" else "‹", color = pal.mute, fontSize = 24.sp)
     }
 }
 
 @Composable
 fun Seg(options: List<String>, sel: Int, onSel: (Int) -> Unit) {
+    val pal = LocalPal.current
     val shape = RoundedCornerShape(12.dp)
-    Row(Modifier.fillMaxWidth().clip(shape).background(Color(0xFFEFEFF4)).padding(3.dp)) {
+    Row(Modifier.fillMaxWidth().clip(shape).background(pal.seg).padding(3.dp)) {
         options.forEachIndexed { i, o ->
             val on = i == sel
             val bs = RoundedCornerShape(10.dp)
+            val bg by animateColorAsState(
+                if (on) (if (pal.dark) Color(0xFF636366) else Color.White) else Color.Transparent,
+                label = "seg"
+            )
             Box(
                 Modifier
                     .weight(1f)
-                    .then(if (on) Modifier.shadow(1.dp, bs) else Modifier)
                     .clip(bs)
-                    .background(if (on) Color.White else Color.Transparent)
-                    .clickable { onSel(i) }
+                    .background(bg)
+                    .bounce { onSel(i) }
                     .padding(vertical = 10.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    o, color = Ink, fontSize = 14.sp,
+                    o, color = pal.ink, fontSize = 14.sp,
                     fontWeight = if (on) FontWeight.Bold else FontWeight.Normal
                 )
             }
@@ -417,33 +548,40 @@ fun Seg(options: List<String>, sel: Int, onSel: (Int) -> Unit) {
 
 @Composable
 fun Swatch(c: Color, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val pal = LocalPal.current
+    val bw by animateDpAsState(if (selected) 3.dp else 1.dp, label = "sw")
     Box(
         modifier
             .aspectRatio(1f)
+            .bounce(onClick)
             .clip(CircleShape)
             .background(c)
-            .border(if (selected) 3.dp else 1.dp, if (selected) Ink else Hair, CircleShape)
-            .clickable { onClick() }
+            .border(bw, if (selected) pal.ink else pal.hair, CircleShape)
     )
 }
 
 @Composable
 fun ThemeSwatch(t: PadTheme, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val pal = LocalPal.current
     val shape = RoundedCornerShape(12.dp)
+    val bw by animateDpAsState(if (selected) 3.dp else 1.dp, label = "ts")
     Box(
         modifier
             .aspectRatio(1f)
+            .bounce(onClick)
             .clip(shape)
             .background(Brush.verticalGradient(listOf(Color(t.top).copy(alpha = 1f), Color(t.bottom).copy(alpha = 1f))))
-            .border(if (selected) 3.dp else 1.dp, if (selected) Ink else Hair, shape)
-            .clickable { onClick() }
+            .border(bw, if (selected) pal.ink else pal.hair, shape)
     )
 }
 
 @Composable
 fun SolidBtn(text: String, c: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(
-        modifier.clip(RoundedCornerShape(14.dp)).background(c).clickable { onClick() }
+        modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(c)
+            .bounce(onClick)
             .padding(horizontal = 16.dp, vertical = 13.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -455,20 +593,110 @@ fun SolidBtn(text: String, c: Color, modifier: Modifier = Modifier, onClick: () 
 fun TextBtn(text: String, onClick: () -> Unit) {
     Text(
         text, color = Blue, fontWeight = FontWeight.Bold, fontSize = 14.sp,
-        modifier = Modifier.clickable { onClick() }.padding(horizontal = 10.dp, vertical = 8.dp)
+        modifier = Modifier.bounce(onClick).padding(horizontal = 10.dp, vertical = 8.dp)
     )
 }
 
 // ---------- خوش‌آمد ----------
 
 @Composable
+fun WelcomeArt(page: Int, tint: Color) {
+    val t = rememberInfiniteTransition(label = "art")
+    val a by t.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(2400, easing = LinearEasing), RepeatMode.Reverse),
+        label = "a"
+    )
+    Canvas(Modifier.size(width = 260.dp, height = 210.dp)) {
+        val w = size.width
+        val h = size.height
+        val u = 1.dp.toPx()
+        drawCircle(tint.copy(alpha = 0.15f), h * 0.48f, Offset(w / 2, h / 2))
+        if (page <= 1) {
+            val pw = 110 * u
+            val ph = 196 * u
+            val pl = (w - pw) / 2
+            val pt = (h - ph) / 2
+            drawRoundRect(Color(0xFF1C1C1E), Offset(pl, pt), Size(pw, ph), CornerRadius(22 * u))
+            val sl = pl + 6 * u
+            val st = pt + 6 * u
+            val sw = pw - 12 * u
+            val sh = ph - 12 * u
+            drawRoundRect(Color(0xFFEAF2FF), Offset(sl, st), Size(sw, sh), CornerRadius(17 * u))
+            val padL = sl + 10 * u
+            val padT = st + sh * 0.6f
+            val padW = sw - 20 * u
+            val padH = sh * 0.34f
+            drawRoundRect(Color(0xFF273248), Offset(padL, padT), Size(padW, padH), CornerRadius(12 * u))
+            if (page == 0) {
+                val cx = sl + sw * (0.25f + 0.45f * a)
+                val cy = st + sh * (0.18f + 0.22f * a)
+                if (a > 0.85f) {
+                    val k = (a - 0.85f) / 0.15f
+                    drawCircle(
+                        tint.copy(alpha = 0.5f * (1f - k)), 6 * u + k * 22 * u,
+                        Offset(cx, cy), style = Stroke(2 * u)
+                    )
+                }
+                drawIntoCanvas { c ->
+                    CursorPainter.draw(c.nativeCanvas, 0, -1, true, 24 * u, cx, cy)
+                }
+                drawCircle(
+                    tint.copy(alpha = 0.85f), 8 * u,
+                    Offset(padL + padW * (0.25f + 0.45f * a), padT + padH * (0.35f + 0.3f * a))
+                )
+            } else {
+                clipRect(sl, st, sl + sw, padT - 6 * u) {
+                    for (i in 0..4) {
+                        drawRoundRect(
+                            Color(0xFFC7D7F2),
+                            Offset(sl + 14 * u, st + (14 + i * 30 - 30 * a) * u),
+                            Size(sw - 28 * u, 14 * u), CornerRadius(7 * u)
+                        )
+                    }
+                }
+                val fy = padT + padH * (0.72f - 0.42f * a)
+                drawCircle(tint.copy(alpha = 0.9f), 8 * u, Offset(padL + padW * 0.38f, fy))
+                drawCircle(tint.copy(alpha = 0.9f), 8 * u, Offset(padL + padW * 0.62f, fy))
+            }
+        } else if (page == 2) {
+            val cx = w / 2
+            val cy = h / 2
+            val s = (1f + 0.05f * a) * u
+            val path = Path()
+            path.moveTo(cx, cy - 64 * s)
+            path.lineTo(cx + 52 * s, cy - 42 * s)
+            path.lineTo(cx + 52 * s, cy + 4 * s)
+            path.quadraticBezierTo(cx + 52 * s, cy + 46 * s, cx, cy + 68 * s)
+            path.quadraticBezierTo(cx - 52 * s, cy + 46 * s, cx - 52 * s, cy + 4 * s)
+            path.lineTo(cx - 52 * s, cy - 42 * s)
+            path.close()
+            drawPath(path, tint)
+            val check = Path()
+            check.moveTo(cx - 22 * s, cy + 2 * s)
+            check.lineTo(cx - 6 * s, cy + 18 * s)
+            check.lineTo(cx + 24 * s, cy - 16 * s)
+            drawPath(check, Color.White, style = Stroke(width = 9 * s, cap = StrokeCap.Round))
+        } else {
+            val tw = 120 * u
+            val th = 64 * u
+            val tl = (w - tw) / 2
+            val tt = (h - th) / 2
+            drawRoundRect(lerp(Color(0xFFD1D1D6), tint, a), Offset(tl, tt), Size(tw, th), CornerRadius(th / 2))
+            drawCircle(Color.White, 25 * u, Offset(tl + 32 * u + (tw - 64 * u) * a, tt + th / 2))
+        }
+    }
+}
+
+@Composable
 fun Welcome(onLang: (String) -> Unit, onDone: () -> Unit) {
+    val pal = LocalPal.current
     val ctx = LocalContext.current
     val lang = LocalLang.current
     var page by remember { mutableIntStateOf(0) }
     val fail = tr("باز نشد", "Could not open")
-    val emojis = listOf("👋", "👆", "🔐", "🚀")
-    val tints = listOf(Blue, Green, Orange, Pink)
+    val tints = listOf(Blue, Green, Green, Orange)
     val titles = listOf(
         tr("به نشانگر موس خوش آمدی", "Welcome to Mouse Pointer"),
         tr("حرکات تاچ‌پد", "Touchpad gestures"),
@@ -495,32 +723,31 @@ fun Welcome(onLang: (String) -> Unit, onDone: () -> Unit) {
             "Turn on the Mouse Pointer service in Accessibility settings.\n\nIf it is greyed out (Android 13+): Phone settings, Apps, this app, the three-dot menu, then Allow restricted settings."
         )
     )
-    Column(Modifier.fillMaxSize().background(Page).systemBarsPadding().padding(24.dp)) {
+    Column(Modifier.fillMaxSize().background(pal.page).systemBarsPadding().padding(24.dp)) {
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             LangPill(lang, onLang)
-            Text(tr("رد کردن", "Skip"), color = Mute, modifier = Modifier.clickable { onDone() }.padding(8.dp))
+            Text(tr("رد کردن", "Skip"), color = pal.mute, modifier = Modifier.clickable { onDone() }.padding(8.dp))
         }
-        Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Box(
-                Modifier.size(120.dp).clip(CircleShape).background(tints[page].copy(alpha = 0.16f)),
-                contentAlignment = Alignment.Center
-            ) { Text(emojis[page], fontSize = 56.sp) }
-            Spacer(Modifier.height(24.dp))
-            Text(titles[page], color = Ink, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(12.dp))
-            Text(bodies[page], color = Mute, fontSize = 16.sp, lineHeight = 27.sp, modifier = Modifier.fillMaxWidth())
-            if (page == 3) {
+        Crossfade(targetState = page, modifier = Modifier.weight(1f).fillMaxWidth(), label = "welcome") { pg ->
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                WelcomeArt(pg, tints[pg])
                 Spacer(Modifier.height(20.dp))
-                SolidBtn(tr("باز کردن تنظیمات دسترسی‌پذیری", "Open Accessibility settings"), Blue, Modifier.fillMaxWidth()) {
-                    openIntent(ctx, Intent(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS), fail)
+                Text(titles[pg], color = pal.ink, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(12.dp))
+                Text(bodies[pg], color = pal.mute, fontSize = 16.sp, lineHeight = 28.sp, modifier = Modifier.fillMaxWidth())
+                if (pg == 3) {
+                    Spacer(Modifier.height(20.dp))
+                    SolidBtn(tr("باز کردن تنظیمات دسترسی‌پذیری", "Open Accessibility settings"), Blue, Modifier.fillMaxWidth()) {
+                        openIntent(ctx, Intent(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS), fail)
+                    }
                 }
             }
         }
@@ -530,12 +757,13 @@ fun Welcome(onLang: (String) -> Unit, onDone: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             for (i in 0..3) {
+                val w by animateDpAsState(if (i == page) 24.dp else 7.dp, label = "dot")
                 Box(
                     Modifier
                         .height(7.dp)
-                        .width(if (i == page) 24.dp else 7.dp)
+                        .width(w)
                         .clip(CircleShape)
-                        .background(if (i == page) tints[page] else Hair)
+                        .background(if (i == page) tints[page] else pal.hair)
                 )
             }
             Spacer(Modifier.weight(1f))
@@ -550,7 +778,8 @@ fun Welcome(onLang: (String) -> Unit, onDone: () -> Unit) {
 // ---------- تنظیمات ----------
 
 @Composable
-fun HomeTab(p: Prefs, tick: Int, askNotif: () -> Unit) {
+fun HomeTab(p: Prefs, tick: Int, themeMode: Int, onTheme: (Int) -> Unit, askNotif: () -> Unit) {
+    val pal = LocalPal.current
     val ctx = LocalContext.current
     val lang = LocalLang.current
     val active = remember(tick) { MouseService.instance != null }
@@ -590,21 +819,23 @@ fun HomeTab(p: Prefs, tick: Int, askNotif: () -> Unit) {
         if (!active) {
             val ws = RoundedCornerShape(20.dp)
             Column(
-                Modifier.fillMaxWidth().clip(ws).background(Color(0xFFFFF3E0))
-                    .border(1.dp, Color(0xFFFFD699), ws).padding(16.dp),
+                Modifier.fillMaxWidth().clip(ws)
+                    .background(if (pal.dark) Color(0xFF3A2A10) else Color(0xFFFFF3E0))
+                    .border(1.dp, if (pal.dark) Color(0xFF6B4A12) else Color(0xFFFFD699), ws)
+                    .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Badge("⚠️", Orange)
                     Spacer(Modifier.width(10.dp))
-                    Text(tr("سرویس دسترسی‌پذیری فعال نیست", "Accessibility service is off"), color = Ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text(tr("سرویس دسترسی‌پذیری فعال نیست", "Accessibility service is off"), color = pal.ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 }
                 Text(
                     tr(
                         "یک‌بار باید سرویس «نشانگر موس» را در تنظیمات دسترسی‌پذیری روشن کنی. اگر گزینه خاکستری بود: تنظیمات ← برنامه‌ها ← نشانگر موس ← سه‌نقطه‌ی بالا ← «اجازه‌ی تنظیمات محدودشده».",
                         "Turn on the Mouse Pointer service once in Accessibility settings. If it is greyed out: Settings, Apps, this app, the three-dot menu, Allow restricted settings."
                     ),
-                    color = Mute, fontSize = 13.sp, lineHeight = 20.sp
+                    color = pal.mute, fontSize = 13.sp, lineHeight = 22.sp
                 )
                 SolidBtn(tr("باز کردن تنظیمات دسترسی‌پذیری", "Open Accessibility settings"), Orange, Modifier.fillMaxWidth()) {
                     openIntent(ctx, Intent(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS), fail)
@@ -655,11 +886,13 @@ fun HomeTab(p: Prefs, tick: Int, askNotif: () -> Unit) {
                             val i = row * 4 + col
                             val sel = shape == i
                             val bs = RoundedCornerShape(14.dp)
+                            val bw by animateDpAsState(if (sel) 3.dp else 1.dp, label = "shape")
                             Box(
-                                Modifier.weight(1f).height(62.dp).clip(bs)
+                                Modifier.weight(1f).height(62.dp)
+                                    .bounce { shape = i; p.shape = i }
+                                    .clip(bs)
                                     .background(Brush.linearGradient(listOf(Color(0xFFBFDBFE), Color(0xFFBBF7D0))))
-                                    .border(if (sel) 3.dp else 1.dp, if (sel) Blue else Hair, bs)
-                                    .clickable { shape = i; p.shape = i }
+                                    .border(bw, if (sel) Blue else pal.hair, bs)
                             ) {
                                 Canvas(Modifier.fillMaxSize()) {
                                     drawIntoCanvas { c ->
@@ -681,7 +914,7 @@ fun HomeTab(p: Prefs, tick: Int, askNotif: () -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Badge("🎨", Pink)
                     Spacer(Modifier.width(12.dp))
-                    Text(tr("رنگ نشانگر", "Cursor color"), color = Ink, fontSize = 16.sp)
+                    Text(tr("رنگ نشانگر", "Cursor color"), color = pal.ink, fontSize = 16.sp)
                 }
                 for (rowItems in PALETTE.chunked(7)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -726,7 +959,7 @@ fun HomeTab(p: Prefs, tick: Int, askNotif: () -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Badge("✨", Orange)
                     Spacer(Modifier.width(12.dp))
-                    Text(tr("انیمیشن کلیک", "Click animation"), color = Ink, fontSize = 16.sp)
+                    Text(tr("انیمیشن کلیک", "Click animation"), color = pal.ink, fontSize = 16.sp)
                 }
                 Seg(listOf(tr("خاموش", "Off"), tr("حلقه", "Ring"), tr("ضربه", "Pulse")), anim) {
                     anim = it; p.clickAnim = it
@@ -779,7 +1012,7 @@ fun HomeTab(p: Prefs, tick: Int, askNotif: () -> Unit) {
             }
             Text(
                 tr("اسکرول و زوم بعد از برداشتن انگشت‌ها از تاچ‌پد اجرا می‌شوند.", "Scroll and zoom run after you lift your fingers from the pad."),
-                color = Mute, fontSize = 13.sp, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp)
+                color = pal.mute, fontSize = 13.sp, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp)
             )
         }
 
@@ -787,7 +1020,7 @@ fun HomeTab(p: Prefs, tick: Int, askNotif: () -> Unit) {
             SliderRow("👁️", Teal, tr("شفافیت", "Opacity"), "${padAlpha.roundToInt()}%", padAlpha, 0f..100f) {
                 padAlpha = it; p.padAlpha = it.roundToInt()
             }
-            if (padAlpha < 4f) {
+            AnimatedVisibility(visible = padAlpha < 4f) {
                 Text(
                     tr("تاچ‌پد نامرئی است ولی همچنان کار می‌کند.", "The pad is invisible but still works."),
                     color = Orange, fontSize = 13.sp, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp)
@@ -803,8 +1036,8 @@ fun HomeTab(p: Prefs, tick: Int, askNotif: () -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Badge("🎨", Pink)
                     Spacer(Modifier.width(12.dp))
-                    Text(tr("رنگ تاچ‌پد", "Pad color"), color = Ink, fontSize = 16.sp, modifier = Modifier.weight(1f))
-                    Text(if (lang == "en") cur.en else cur.name, color = Mute, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text(tr("رنگ تاچ‌پد", "Pad color"), color = pal.ink, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                    Text(if (lang == "en") cur.en else cur.name, color = pal.mute, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 }
                 for (rowItems in Themes.pad.indices.chunked(6)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -822,6 +1055,17 @@ fun HomeTab(p: Prefs, tick: Int, askNotif: () -> Unit) {
             HDivider()
             ToggleRow("🔒", Red, tr("قفل جای تاچ‌پد", "Lock pad position"), tr("با کشیدن اتفاقی جابه‌جا نشود", "Prevents accidental moving"), locked) {
                 locked = it; p.padLocked = it
+            }
+        }
+
+        Group(tr("ظاهر برنامه", "App appearance")) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Badge("🌗", Indigo)
+                    Spacer(Modifier.width(12.dp))
+                    Text(tr("حالت نمایش", "Display mode"), color = pal.ink, fontSize = 16.sp)
+                }
+                Seg(listOf(tr("سیستم", "System"), tr("روشن", "Light"), tr("تیره", "Dark")), themeMode) { onTheme(it) }
             }
         }
 
@@ -869,8 +1113,8 @@ fun HomeTab(p: Prefs, tick: Int, askNotif: () -> Unit) {
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(18.dp))
-                .background(Color(0xFFDCE8FA))
-                .clickable { showDialog = true }
+                .background(if (pal.dark) Color(0xFF16263F) else Color(0xFFDCE8FA))
+                .bounce { showDialog = true }
                 .padding(vertical = 16.dp),
             contentAlignment = Alignment.Center
         ) {
@@ -885,6 +1129,9 @@ fun HomeTab(p: Prefs, tick: Int, askNotif: () -> Unit) {
     if (showDialog) {
         AlertDialog(
             onDismissRequest = { showDialog = false },
+            containerColor = pal.card,
+            titleContentColor = pal.ink,
+            textContentColor = pal.mute,
             title = { Text(tr("بازیابی تنظیمات", "Reset settings")) },
             text = {
                 Text(tr("همه‌ی تنظیمات و جای تاچ‌پد به حالت اولیه برمی‌گردد.", "All settings and the pad position will return to defaults."))
@@ -1001,6 +1248,11 @@ private val TUTORIALS = listOf(
         "Before recording, turn on Record mode (in the app or with the Record mode quick tile). The pad becomes invisible but keeps working, and only the cursor appears in the video. Turn it off afterwards."
     ),
     Tut(
+        "🌗", "ظاهر برنامه", "App appearance",
+        "در بخش «ظاهر برنامه» می‌توانی حالت نمایش را روی «سیستم» (پیروی از تنظیم گوشی)، «روشن» یا «تیره» بگذاری.",
+        "In App appearance you can set the display mode to System (follows your phone), Light or Dark."
+    ),
+    Tut(
         "🔔", "اعلان و میانبرها", "Notification and shortcuts",
         "• اعلان: در بخش «اعلان و ماندگاری» می‌توانی نمایش اعلان روشن/خاموش را روشن یا خاموش کنی. اندروید ۱۳ به بالا برای نمایش اعلان اجازه می‌خواهد. اگر اعلان را پاک کنی، چند لحظه بعد دوباره ظاهر می‌شود (مگر اینکه نمایش اعلان را خاموش کرده باشی).\n• کاشی‌های سریع: پرده‌ی تنظیمات سریع ← ویرایش (مداد) ← کاشی‌های «نشانگر موس» و «حالت ضبط» را به بالا بکش.",
         "• Notification: in Notification and keep-alive you can turn the on/off notification on or off. Android 13+ asks for permission to show it. If you swipe it away it comes back shortly (unless you turned the notification off).\n• Quick tiles: open Quick Settings, tap Edit (pencil) and drag the Mouse Pointer and Record mode tiles up."
@@ -1024,7 +1276,9 @@ private val TUTORIALS = listOf(
 
 @Composable
 fun AccRow(emoji: String, c: Color, title: String, body: String, startOpen: Boolean) {
+    val pal = LocalPal.current
     var open by remember { mutableStateOf(startOpen) }
+    val rot by animateFloatAsState(if (open) 45f else 0f, label = "plus")
     Column(Modifier.fillMaxWidth()) {
         Row(
             Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 16.dp, vertical = 14.dp),
@@ -1032,12 +1286,12 @@ fun AccRow(emoji: String, c: Color, title: String, body: String, startOpen: Bool
         ) {
             Badge(emoji, c)
             Spacer(Modifier.width(12.dp))
-            Text(title, color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            Text(if (open) "−" else "+", color = Blue, fontSize = 22.sp)
+            Text(title, color = pal.ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Text("+", color = Blue, fontSize = 24.sp, modifier = Modifier.graphicsLayer { rotationZ = rot })
         }
-        if (open) {
+        AnimatedVisibility(visible = open) {
             Text(
-                body, color = Mute, fontSize = 14.sp, lineHeight = 24.sp,
+                body, color = pal.mute, fontSize = 14.sp, lineHeight = 26.sp,
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
             )
         }
@@ -1046,13 +1300,14 @@ fun AccRow(emoji: String, c: Color, title: String, body: String, startOpen: Bool
 
 @Composable
 fun GuideTab() {
+    val pal = LocalPal.current
     val en = LocalLang.current == "en"
     val cols = listOf(Blue, Green, Orange, Pink, Teal, Indigo)
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text(tr("📖 آموزش کامل", "📖 Complete guide"), color = Ink, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+        Text(tr("📖 آموزش کامل", "📖 Complete guide"), color = pal.ink, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
         Group("") {
             TUTORIALS.forEachIndexed { i, t ->
                 if (i > 0) HDivider()
@@ -1076,6 +1331,7 @@ fun ContactRow(
     onCopy: () -> Unit,
     onOpen: () -> Unit
 ) {
+    val pal = LocalPal.current
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -1083,8 +1339,8 @@ fun ContactRow(
         Badge(emoji, c, 40.dp, 20.sp, 12.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(label, color = Mute, fontSize = 12.sp)
-            Text(value, color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text(label, color = pal.mute, fontSize = 12.sp)
+            Text(value, color = pal.ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
         }
         TextBtn(copyLabel) { onCopy() }
         TextBtn(openLabel) { onOpen() }
@@ -1093,6 +1349,7 @@ fun ContactRow(
 
 @Composable
 fun SupportTab() {
+    val pal = LocalPal.current
     val ctx = LocalContext.current
     val copied = tr("کپی شد", "Copied")
     val fail = tr("باز نشد", "Could not open")
@@ -1103,13 +1360,13 @@ fun SupportTab() {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
-        Text(tr("💬 پشتیبانی", "💬 Support"), color = Ink, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+        Text(tr("💬 پشتیبانی", "💬 Support"), color = pal.ink, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
         Text(
             tr(
                 "نظر، پیشنهاد یا گزارش مشکل داری؟ از روبیکا یا ایمیل پیام بده.",
                 "Have feedback, ideas or a problem to report? Message us on Rubika or by email."
             ),
-            color = Mute, fontSize = 15.sp, lineHeight = 24.sp
+            color = pal.mute, fontSize = 15.sp, lineHeight = 26.sp
         )
         Group(tr("ارتباط با ما", "Contact us")) {
             ContactRow("💬", Blue, "Rubika", "@Amirali_asli_1", copyLabel, openLabel,
@@ -1132,7 +1389,7 @@ fun SupportTab() {
                 })
         }
         BazaarGroup()
-        Text(tr("نشانگر موس، نسخه‌ی ۲٫۲", "Mouse Pointer, version 2.2"), color = Mute, fontSize = 12.sp)
+        Text(tr("نشانگر موس، نسخه‌ی ۲٫۳", "Mouse Pointer, version 2.3"), color = pal.mute, fontSize = 12.sp)
         Spacer(Modifier.height(8.dp))
     }
 }
