@@ -17,6 +17,20 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+      - name: Download Vazirmatn font
+        run: |
+          mkdir -p app/src/main/res/font
+          BASE1="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/fonts/ttf"
+          BASE2="https://raw.githubusercontent.com/rastikerdar/vazirmatn/v33.003/fonts/ttf"
+          for pair in Regular:regular Medium:medium SemiBold:semibold Bold:bold ExtraBold:extrabold; do
+            src="${pair%%:*}"
+            dst="${pair##*:}"
+            out="app/src/main/res/font/vazirmatn_${dst}.ttf"
+            curl -fsSL --retry 3 -o "$out" "$BASE1/Vazirmatn-${src}.ttf" || curl -fsSL --retry 3 -o "$out" "$BASE2/Vazirmatn-${src}.ttf" || true
+            size=$(stat -c%s "$out" 2>/dev/null || echo 0)
+            if [ "$size" -lt 50000 ]; then echo "ERROR: font $src was not downloaded"; exit 1; fi
+          done
+          ls -l app/src/main/res/font
       - name: Prepare signing key
         env:
           KEY_PASS: ${{ secrets.KEY_PASS }}
