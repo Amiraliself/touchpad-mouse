@@ -29,6 +29,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -64,6 +65,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -71,8 +74,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -80,10 +85,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 // ---------- زبان ----------
 
@@ -154,6 +161,9 @@ private val PALETTE: List<Int> = listOf(
 
 // ---------- کمکی‌ها ----------
 
+private const val CHANNEL_ID = "@Support_iran_Studio"
+private const val SUPPORT_MAIL = "SupportiranStudio@gmail.com"
+
 private fun toast(ctx: Context, msg: String) {
     Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()
 }
@@ -170,6 +180,10 @@ private fun openIntent(ctx: Context, i: Intent, fail: String) {
     } catch (e: Exception) {
         toast(ctx, fail)
     }
+}
+
+private fun openUrl(ctx: Context, url: String, fail: String) {
+    openIntent(ctx, Intent(Intent.ACTION_VIEW, Uri.parse(url)), fail)
 }
 
 private fun openBazaar(ctx: Context, action: String, uri: String, fail: String) {
@@ -200,6 +214,245 @@ fun Modifier.bounce(onClick: () -> Unit): Modifier = composed {
         .clickable(interactionSource = src, indication = null) { onClick() }
 }
 
+// ---------- آیکون‌های تصویری ----------
+
+private fun DrawScope.icon(kind: String, c: Color, s: Float) {
+    val st = Stroke(width = 2f * s, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    fun ln(x1: Float, y1: Float, x2: Float, y2: Float) {
+        drawLine(c, Offset(x1 * s, y1 * s), Offset(x2 * s, y2 * s), 2f * s, StrokeCap.Round)
+    }
+    fun poly(vararg v: Float) {
+        val p = Path()
+        p.moveTo(v[0] * s, v[1] * s)
+        var i = 2
+        while (i < v.size) {
+            p.lineTo(v[i] * s, v[i + 1] * s)
+            i += 2
+        }
+        p.close()
+        drawPath(p, c)
+    }
+    fun ring(cx: Float, cy: Float, r: Float) {
+        drawCircle(c, r * s, Offset(cx * s, cy * s), style = st)
+    }
+    fun dot(cx: Float, cy: Float, r: Float) {
+        drawCircle(c, r * s, Offset(cx * s, cy * s))
+    }
+    fun box(x: Float, y: Float, w: Float, h: Float, r: Float) {
+        drawRoundRect(c, Offset(x * s, y * s), Size(w * s, h * s), CornerRadius(r * s), style = st)
+    }
+    fun boxFill(x: Float, y: Float, w: Float, h: Float, r: Float) {
+        drawRoundRect(c, Offset(x * s, y * s), Size(w * s, h * s), CornerRadius(r * s))
+    }
+    when (kind) {
+        "cursor" -> poly(6f, 3f, 6f, 19f, 10.5f, 15f, 13.5f, 21f, 16f, 20f, 13f, 14f, 19f, 14f)
+        "rec" -> {
+            ring(12f, 12f, 9f)
+            dot(12f, 12f, 4.5f)
+        }
+        "palette" -> {
+            ring(12f, 12f, 9f)
+            dot(8f, 10f, 1.7f)
+            dot(12f, 7.5f, 1.7f)
+            dot(16f, 10f, 1.7f)
+            dot(15f, 15.5f, 1.7f)
+        }
+        "rainbow" -> {
+            for (r in listOf(10f, 6.5f, 3f)) {
+                drawArc(c, 180f, 180f, false, Offset((12f - r) * s, (17f - r) * s), Size(2f * r * s, 2f * r * s), style = st)
+            }
+        }
+        "sun" -> {
+            dot(12f, 12f, 4f)
+            for (i in 0 until 8) {
+                val a = i * PI / 4
+                val ca = cos(a).toFloat()
+                val sa = sin(a).toFloat()
+                ln(12f + 7f * ca, 12f + 7f * sa, 12f + 9.8f * ca, 12f + 9.8f * sa)
+            }
+        }
+        "size" -> {
+            ln(5f, 19f, 19f, 5f)
+            ln(13f, 5f, 19f, 5f)
+            ln(19f, 5f, 19f, 11f)
+            ln(5f, 13f, 5f, 19f)
+            ln(5f, 19f, 11f, 19f)
+        }
+        "eye" -> {
+            drawOval(c, Offset(3f * s, 7f * s), Size(18f * s, 10f * s), style = st)
+            dot(12f, 12f, 2.8f)
+        }
+        "contrast" -> {
+            ring(12f, 12f, 9f)
+            drawArc(c, -90f, 180f, true, Offset(3f * s, 3f * s), Size(18f * s, 18f * s))
+        }
+        "sparkle" -> poly(12f, 2f, 14f, 10f, 22f, 12f, 14f, 14f, 12f, 22f, 10f, 14f, 2f, 12f, 10f, 10f)
+        "bolt" -> poly(13f, 2f, 5f, 13f, 11f, 13f, 10f, 22f, 19f, 10f, 13f, 10f)
+        "play" -> {
+            ring(12f, 12f, 9f)
+            poly(10f, 8f, 10f, 16f, 16.5f, 12f)
+        }
+        "vibrate" -> {
+            box(8f, 4f, 8f, 16f, 2f)
+            ln(4f, 8f, 4f, 16f)
+            ln(20f, 8f, 20f, 16f)
+        }
+        "swap" -> {
+            ln(4f, 9f, 20f, 9f)
+            ln(16f, 5f, 20f, 9f)
+            ln(16f, 13f, 20f, 9f)
+            ln(20f, 15f, 4f, 15f)
+            ln(8f, 11f, 4f, 15f)
+            ln(8f, 19f, 4f, 15f)
+        }
+        "touch" -> {
+            dot(12f, 12f, 3f)
+            ring(12f, 12f, 8f)
+        }
+        "refresh" -> {
+            drawArc(c, -50f, 280f, false, Offset(4f * s, 4f * s), Size(16f * s, 16f * s), style = st)
+            ln(6.9f, 5.9f, 2.7f, 6.8f)
+            ln(6.9f, 5.9f, 5.7f, 10.1f)
+        }
+        "scroll" -> {
+            ln(12f, 4f, 12f, 20f)
+            ln(8f, 8f, 12f, 4f)
+            ln(16f, 8f, 12f, 4f)
+            ln(8f, 16f, 12f, 20f)
+            ln(16f, 16f, 12f, 20f)
+        }
+        "lock" -> {
+            boxFill(5f, 11f, 14f, 10f, 2.5f)
+            drawArc(c, 180f, 180f, false, Offset(8f * s, 4f * s), Size(8f * s, 8f * s), style = st)
+            ln(8f, 8f, 8f, 11f)
+            ln(16f, 8f, 16f, 11f)
+        }
+        "bell" -> {
+            poly(12f, 3f, 7f, 7f, 7f, 13f, 4f, 17f, 20f, 17f, 17f, 13f, 17f, 7f)
+            dot(12f, 20f, 2f)
+        }
+        "block" -> {
+            ring(12f, 12f, 9f)
+            ln(5.6f, 5.6f, 18.4f, 18.4f)
+        }
+        "battery" -> {
+            box(3f, 7f, 16f, 10f, 2f)
+            boxFill(5.5f, 9.5f, 8f, 5f, 1f)
+            boxFill(19.5f, 10f, 2f, 4f, 1f)
+        }
+        "info" -> {
+            ring(12f, 12f, 9f)
+            ln(12f, 11f, 12f, 17f)
+            dot(12f, 7.6f, 1.3f)
+        }
+        "star" -> {
+            val p = Path()
+            for (i in 0 until 10) {
+                val a = -PI / 2 + i * PI / 5
+                val r = if (i % 2 == 0) 10f else 4.4f
+                val x = (12f + r * cos(a).toFloat()) * s
+                val y = (12.6f + r * sin(a).toFloat()) * s
+                if (i == 0) p.moveTo(x, y) else p.lineTo(x, y)
+            }
+            p.close()
+            drawPath(p, c)
+        }
+        "phone" -> {
+            box(7f, 2.5f, 10f, 19f, 2.5f)
+            ln(10.5f, 18.5f, 13.5f, 18.5f)
+        }
+        "apps" -> {
+            boxFill(4f, 4f, 7f, 7f, 1.8f)
+            boxFill(13f, 4f, 7f, 7f, 1.8f)
+            boxFill(4f, 13f, 7f, 7f, 1.8f)
+            boxFill(13f, 13f, 7f, 7f, 1.8f)
+        }
+        "gear" -> {
+            ring(12f, 12f, 3.5f)
+            ring(12f, 12f, 7f)
+            for (i in 0 until 8) {
+                val a = i * PI / 4
+                val ca = cos(a).toFloat()
+                val sa = sin(a).toFloat()
+                ln(12f + 7.4f * ca, 12f + 7.4f * sa, 12f + 10f * ca, 12f + 10f * sa)
+            }
+        }
+        "book" -> {
+            box(5f, 3f, 14f, 18f, 2f)
+            ln(9f, 8f, 15f, 8f)
+            ln(9f, 12f, 15f, 12f)
+            ln(9f, 16f, 13f, 16f)
+        }
+        "chat" -> {
+            box(3f, 4f, 18f, 13f, 3f)
+            poly(8f, 17f, 8f, 21f, 12.5f, 17f)
+        }
+        "warn" -> {
+            val p = Path()
+            p.moveTo(12f * s, 3f * s)
+            p.lineTo(22f * s, 20f * s)
+            p.lineTo(2f * s, 20f * s)
+            p.close()
+            drawPath(p, c, style = st)
+            ln(12f, 9f, 12f, 14f)
+            dot(12f, 17f, 1.2f)
+        }
+        "pad" -> {
+            box(3f, 6f, 18f, 12f, 3f)
+            ln(9f, 15f, 15f, 15f)
+        }
+        "shield" -> {
+            val p = Path()
+            p.moveTo(12f * s, 3f * s)
+            p.lineTo(19f * s, 6f * s)
+            p.lineTo(19f * s, 12f * s)
+            p.quadraticBezierTo(19f * s, 18f * s, 12f * s, 21f * s)
+            p.quadraticBezierTo(5f * s, 18f * s, 5f * s, 12f * s)
+            p.lineTo(5f * s, 6f * s)
+            p.close()
+            drawPath(p, c, style = st)
+            ln(9f, 12f, 11f, 14f)
+            ln(11f, 14f, 15f, 10f)
+        }
+        "mail" -> {
+            box(3f, 5f, 18f, 14f, 2.5f)
+            ln(4f, 7f, 12f, 13f)
+            ln(20f, 7f, 12f, 13f)
+        }
+        "check" -> {
+            ln(5f, 12f, 10f, 17f)
+            ln(10f, 17f, 19f, 7f)
+        }
+    }
+}
+
+@Composable
+fun Ico(kind: String, c: Color, box: Dp = 20.dp) {
+    Canvas(Modifier.size(box)) {
+        icon(kind, c, this.size.width / 24f)
+    }
+}
+
+@Composable
+fun Badge(kind: String, c: Color, box: Dp = 32.dp, radius: Dp = 9.dp) {
+    Box(
+        Modifier.size(box).clip(RoundedCornerShape(radius)).background(c.copy(alpha = 0.16f)),
+        contentAlignment = Alignment.Center
+    ) {
+        Ico(kind, c, box * 0.58f)
+    }
+}
+
+@Composable
+fun NumBadge(n: String, c: Color) {
+    Box(
+        Modifier.size(26.dp).clip(CircleShape).background(c),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(n, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
 // ---------- اکتیویتی ----------
 
 class MainActivity : ComponentActivity() {
@@ -223,7 +476,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val prefs = Prefs(this)
-        if (prefs.notif) askNotif()
+        if (prefs.notif && prefs.welcomeDone) askNotif()
         setContent {
             var lang by remember { mutableStateOf(prefs.lang) }
             var themeMode by remember { mutableIntStateOf(prefs.themeMode) }
@@ -302,9 +555,12 @@ fun App(
     var welcome by remember { mutableStateOf(!p.welcomeDone) }
     CompositionLocalProvider(LocalPal provides pal) {
         if (welcome) {
-            Welcome(onLang) {
+            Welcome(tick, onLang) {
+                // نشانگر خودکار روشن نشود: اول خاموش را ثبت می‌کنیم
+                p.enabled = false
                 p.welcomeDone = true
                 welcome = false
+                askNotif()
             }
         } else {
             Column(Modifier.fillMaxSize().background(pal.page).statusBarsPadding()) {
@@ -323,23 +579,13 @@ fun App(
 }
 
 @Composable
-fun Badge(emoji: String, c: Color, size: Dp = 32.dp, font: TextUnit = 17.sp, radius: Dp = 9.dp) {
-    Box(
-        Modifier.size(size).clip(RoundedCornerShape(radius)).background(c.copy(alpha = 0.16f)),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(emoji, fontSize = font)
-    }
-}
-
-@Composable
 fun TopBar(onLang: (String) -> Unit) {
     val pal = LocalPal.current
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Badge("🖱️", Blue, 48.dp, 26.sp, 14.dp)
+        Badge("cursor", Blue, 48.dp, 14.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(tr("نشانگر موس", "Mouse Pointer"), color = pal.ink, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
@@ -374,9 +620,9 @@ fun LangPill(lang: String, onLang: (String) -> Unit) {
 fun BottomBar(sel: Int, onSel: (Int) -> Unit) {
     val pal = LocalPal.current
     val items = listOf(
-        Triple("⚙️", tr("تنظیمات", "Settings"), Blue),
-        Triple("📖", tr("آموزش", "Guide"), Green),
-        Triple("💬", tr("پشتیبانی", "Support"), Orange)
+        Triple("gear", tr("تنظیمات", "Settings"), Blue),
+        Triple("book", tr("آموزش", "Guide"), Green),
+        Triple("chat", tr("پشتیبانی", "Support"), Orange)
     )
     Column(Modifier.fillMaxWidth().background(pal.card).navigationBarsPadding()) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(pal.hair))
@@ -389,7 +635,7 @@ fun BottomBar(sel: Int, onSel: (Int) -> Unit) {
                 val bg by animateColorAsState(
                     if (on) item.third.copy(alpha = 0.14f) else Color.Transparent, label = "tabbg"
                 )
-                val sc by animateFloatAsState(if (on) 1.15f else 1f, label = "tabsc")
+                val sc by animateFloatAsState(if (on) 1.12f else 1f, label = "tabsc")
                 Column(
                     Modifier
                         .weight(1f)
@@ -399,7 +645,8 @@ fun BottomBar(sel: Int, onSel: (Int) -> Unit) {
                         .padding(vertical = 7.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text(item.first, fontSize = (21f * sc).sp)
+                    Ico(item.first, if (on) item.third else pal.mute, (22f * sc).dp)
+                    Spacer(Modifier.height(2.dp))
                     Text(
                         item.second,
                         color = if (on) item.third else pal.mute,
@@ -439,13 +686,13 @@ fun HDivider() {
 }
 
 @Composable
-fun ToggleRow(emoji: String, c: Color, title: String, sub: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+fun ToggleRow(kind: String, c: Color, title: String, sub: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
     val pal = LocalPal.current
     Row(
         Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Badge(emoji, c)
+        Badge(kind, c)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f).padding(end = 8.dp)) {
             Text(title, color = pal.ink, fontSize = 16.sp)
@@ -468,7 +715,7 @@ fun ToggleRow(emoji: String, c: Color, title: String, sub: String?, checked: Boo
 
 @Composable
 fun SliderRow(
-    emoji: String,
+    kind: String,
     c: Color,
     title: String,
     valueText: String,
@@ -479,7 +726,7 @@ fun SliderRow(
     val pal = LocalPal.current
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Badge(emoji, c)
+            Badge(kind, c)
             Spacer(Modifier.width(12.dp))
             Text(title, color = pal.ink, fontSize = 16.sp, modifier = Modifier.weight(1f))
             if (valueText.isNotEmpty()) {
@@ -500,13 +747,13 @@ fun SliderRow(
 }
 
 @Composable
-fun LinkRow(emoji: String, c: Color, title: String, sub: String?, onClick: () -> Unit) {
+fun LinkRow(kind: String, c: Color, title: String, sub: String?, onClick: () -> Unit) {
     val pal = LocalPal.current
     Row(
         Modifier.fillMaxWidth().clickable { onClick() }.padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Badge(emoji, c)
+        Badge(kind, c)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f).padding(end = 8.dp)) {
             Text(title, color = pal.ink, fontSize = 16.sp)
@@ -590,11 +837,108 @@ fun SolidBtn(text: String, c: Color, modifier: Modifier = Modifier, onClick: () 
 }
 
 @Composable
+fun SmallBtn(text: String, c: Color, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(c)
+            .bounce(onClick)
+            .padding(horizontal = 14.dp, vertical = 9.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(text, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+    }
+}
+
+@Composable
 fun TextBtn(text: String, onClick: () -> Unit) {
     Text(
         text, color = Blue, fontWeight = FontWeight.Bold, fontSize = 14.sp,
         modifier = Modifier.bounce(onClick).padding(horizontal = 10.dp, vertical = 8.dp)
     )
+}
+
+// ---------- کانال اطلاع‌رسانی ----------
+
+@Composable
+fun AppSquare(res: String, letter: String, c: Color) {
+    val ctx = LocalContext.current
+    val id = remember(res) { ctx.resources.getIdentifier(res, "drawable", ctx.packageName) }
+    val shape = RoundedCornerShape(12.dp)
+    if (id != 0) {
+        Image(
+            painter = painterResource(id),
+            contentDescription = null,
+            modifier = Modifier.size(48.dp).clip(shape),
+            contentScale = ContentScale.Crop
+        )
+    } else {
+        Box(Modifier.size(48.dp).clip(shape).background(c), contentAlignment = Alignment.Center) {
+            Text(letter, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+        }
+    }
+}
+
+@Composable
+fun ChannelRow(
+    res: String,
+    letter: String,
+    c: Color,
+    name: String,
+    copyLabel: String,
+    joinLabel: String,
+    onCopy: () -> Unit,
+    onJoin: () -> Unit
+) {
+    val pal = LocalPal.current
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        AppSquare(res, letter, c)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(name, color = pal.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(CHANNEL_ID, color = pal.mute, fontSize = 13.sp, modifier = Modifier.clickable { onCopy() })
+        }
+        TextBtn(copyLabel) { onCopy() }
+        SmallBtn(joinLabel, c) { onJoin() }
+    }
+}
+
+@Composable
+fun ChannelCard() {
+    val pal = LocalPal.current
+    val ctx = LocalContext.current
+    val copied = tr("کپی شد", "Copied")
+    val fail = tr("باز نشد", "Could not open")
+    val shape = RoundedCornerShape(20.dp)
+    Column(Modifier.fillMaxWidth().shadow(1.dp, shape).clip(shape).background(pal.card)) {
+        Row(Modifier.height(IntrinsicSize.Min)) {
+            Box(Modifier.width(5.dp).fillMaxHeight().background(Orange))
+            Column(Modifier.weight(1f).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Badge("bell", Orange, 36.dp, 10.dp)
+                    Spacer(Modifier.width(10.dp))
+                    Text(tr("کانال‌های اطلاع‌رسانی", "Announcement channels"), color = pal.ink, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+                }
+                Text(
+                    tr(
+                        "جهت اطلاع از وضعیت و آپدیت‌های برنامه عضو کانال‌های ما در پیام‌رسان روبیکا و وایب شوید.",
+                        "To stay up to date on the app's status and updates, join our channels on Rubika and Vibe."
+                    ),
+                    color = pal.mute, fontSize = 14.sp, lineHeight = 24.sp
+                )
+                ChannelRow(
+                    "ic_rubika", "R", Blue, tr("روبیکا", "Rubika"), tr("کپی", "Copy"), tr("عضویت", "Join"),
+                    { copyText(ctx, CHANNEL_ID, copied) },
+                    { openUrl(ctx, "https://rubika.ir/Support_iran_Studio", fail) }
+                )
+                ChannelRow(
+                    "ic_vibe", "V", Green, tr("وایب", "Vibe"), tr("کپی", "Copy"), tr("عضویت", "Join"),
+                    { copyText(ctx, CHANNEL_ID, copied) },
+                    { openUrl(ctx, "https://web.vibegram.chat/", fail) }
+                )
+            }
+        }
+    }
 }
 
 // ---------- خوش‌آمد ----------
@@ -690,10 +1034,21 @@ fun WelcomeArt(page: Int, tint: Color) {
 }
 
 @Composable
-fun Welcome(onLang: (String) -> Unit, onDone: () -> Unit) {
+fun IconLine(kind: String, c: Color, text: String) {
+    val pal = LocalPal.current
+    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+        Badge(kind, c, 34.dp, 10.dp)
+        Spacer(Modifier.width(12.dp))
+        Text(text, color = pal.ink, fontSize = 15.sp, lineHeight = 24.sp, modifier = Modifier.weight(1f))
+    }
+}
+
+@Composable
+fun Welcome(tick: Int, onLang: (String) -> Unit, onDone: () -> Unit) {
     val pal = LocalPal.current
     val ctx = LocalContext.current
     val lang = LocalLang.current
+    val active = remember(tick) { MouseService.instance != null }
     var page by remember { mutableIntStateOf(0) }
     val fail = tr("باز نشد", "Could not open")
     val tints = listOf(Blue, Green, Green, Orange)
@@ -702,26 +1057,6 @@ fun Welcome(onLang: (String) -> Unit, onDone: () -> Unit) {
         tr("حرکات تاچ‌پد", "Touchpad gestures"),
         tr("چرا دسترسی‌پذیری؟", "Why Accessibility?"),
         tr("یک قدم مانده", "One last step")
-    )
-    val bodies = listOf(
-        tr(
-            "گوشی‌ات را مثل لپ‌تاپ با یک نشانگر واقعی و تاچ‌پد کنترل کن.",
-            "Control your phone like a laptop, with a real cursor and a touchpad."
-        ),
-        tr(
-            "☝️ یک انگشت: حرکت نشانگر\n👆 تپ: کلیک\n🫳 دو تپ و کشیدن: درگ\n✌️ دو انگشت: اسکرول و زوم\n🖱️ دکمه‌ی کلیک راست: پایین تاچ‌پد",
-            "☝️ One finger: move the cursor\n👆 Tap: click\n🫳 Double-tap and drag: drag\n✌️ Two fingers: scroll and zoom\n🖱️ Right-click button: bottom of the pad"
-        ),
-        tr(
-            "نمایش نشانگر روی همه‌ی برنامه‌ها و اجرای کلیک، اسکرول و زوم به‌جای انگشت تو فقط از راه «دسترسی‌پذیری» ممکن است.\n\n" +
-                "🔒 برنامه اینترنت ندارد و هیچ اطلاعاتی ارسال یا ذخیره نمی‌کند.\n🔒 محتوای صفحه و چیزهایی که تایپ می‌کنی را نمی‌خواند.",
-            "Showing a cursor over every app and performing clicks, scrolls and zoom for you is only possible through Accessibility.\n\n" +
-                "🔒 The app has no internet access and never sends or stores your data.\n🔒 It does not read the screen or what you type."
-        ),
-        tr(
-            "سرویس «نشانگر موس» را در تنظیمات دسترسی‌پذیری روشن کن.\n\nاگر گزینه خاکستری بود (اندروید ۱۳ به بالا): تنظیمات گوشی ← برنامه‌ها ← نشانگر موس ← سه‌نقطه‌ی بالا ← «اجازه‌ی تنظیمات محدودشده».",
-            "Turn on the Mouse Pointer service in Accessibility settings.\n\nIf it is greyed out (Android 13+): Phone settings, Apps, this app, the three-dot menu, then Allow restricted settings."
-        )
     )
     Column(Modifier.fillMaxSize().background(pal.page).systemBarsPadding().padding(24.dp)) {
         Row(
@@ -742,11 +1077,55 @@ fun Welcome(onLang: (String) -> Unit, onDone: () -> Unit) {
                 Spacer(Modifier.height(20.dp))
                 Text(titles[pg], color = pal.ink, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(12.dp))
-                Text(bodies[pg], color = pal.mute, fontSize = 16.sp, lineHeight = 28.sp, modifier = Modifier.fillMaxWidth())
-                if (pg == 3) {
-                    Spacer(Modifier.height(20.dp))
-                    SolidBtn(tr("باز کردن تنظیمات دسترسی‌پذیری", "Open Accessibility settings"), Blue, Modifier.fillMaxWidth()) {
-                        openIntent(ctx, Intent(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS), fail)
+                when (pg) {
+                    0 -> Text(
+                        tr(
+                            "گوشی‌ات را مثل لپ‌تاپ با یک نشانگر واقعی و تاچ‌پد کنترل کن.",
+                            "Control your phone like a laptop, with a real cursor and a touchpad."
+                        ),
+                        color = pal.mute, fontSize = 16.sp, lineHeight = 28.sp, textAlign = TextAlign.Center
+                    )
+                    1 -> Column(Modifier.fillMaxWidth()) {
+                        IconLine("cursor", Blue, tr("یک انگشت: حرکت نشانگر", "One finger: move the cursor"))
+                        IconLine("touch", Green, tr("تپ: کلیک", "Tap: click"))
+                        IconLine("swap", Orange, tr("دو تپ و کشیدن: درگ", "Double-tap and drag: drag"))
+                        IconLine("scroll", Pink, tr("دو انگشت: اسکرول و زوم", "Two fingers: scroll and zoom"))
+                        IconLine("pad", Teal, tr("دکمه‌ی کلیک راست: پایین تاچ‌پد", "Right-click button: bottom of the pad"))
+                    }
+                    2 -> Column(Modifier.fillMaxWidth()) {
+                        Text(
+                            tr(
+                                "نمایش نشانگر روی همه‌ی برنامه‌ها و اجرای کلیک، اسکرول و زوم به‌جای انگشت تو فقط از راه «دسترسی‌پذیری» ممکن است.",
+                                "Showing a cursor over every app and performing clicks, scrolls and zoom for you is only possible through Accessibility."
+                            ),
+                            color = pal.mute, fontSize = 15.sp, lineHeight = 26.sp
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        IconLine("shield", Green, tr("برنامه اینترنت ندارد و هیچ اطلاعاتی ارسال یا ذخیره نمی‌کند.", "The app has no internet access and never sends or stores your data."))
+                        IconLine("lock", Blue, tr("محتوای صفحه و چیزهایی که تایپ می‌کنی را نمی‌خواند.", "It does not read the screen or what you type."))
+                    }
+                    else -> Column(Modifier.fillMaxWidth()) {
+                        Text(
+                            tr(
+                                "سرویس «نشانگر موس» را در تنظیمات دسترسی‌پذیری روشن کن. اگر گزینه خاکستری بود (اندروید ۱۳ به بالا): تنظیمات گوشی ← برنامه‌ها ← نشانگر موس ← سه‌نقطه‌ی بالا ← «اجازه‌ی تنظیمات محدودشده».",
+                                "Turn on the Mouse Pointer service in Accessibility settings. If it is greyed out (Android 13+): Phone settings, Apps, this app, the three-dot menu, then Allow restricted settings."
+                            ),
+                            color = pal.mute, fontSize = 15.sp, lineHeight = 26.sp
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        if (active) {
+                            IconLine(
+                                "check", Green,
+                                tr(
+                                    "سرویس فعال شد. نشانگر خودکار روشن نمی‌شود؛ بعد از «شروع» خودت از تنظیمات روشنش کن.",
+                                    "The service is on. The pointer does not turn on by itself; after Start, switch it on from Settings."
+                                )
+                            )
+                        } else {
+                            SolidBtn(tr("باز کردن تنظیمات دسترسی‌پذیری", "Open Accessibility settings"), Blue, Modifier.fillMaxWidth()) {
+                                openIntent(ctx, Intent(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS), fail)
+                            }
+                        }
                     }
                 }
             }
@@ -816,7 +1195,9 @@ fun HomeTab(p: Prefs, tick: Int, themeMode: Int, onTheme: (Int) -> Unit, askNoti
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(22.dp)
     ) {
-        if (!active) {
+        ChannelCard()
+
+        AnimatedVisibility(visible = !active) {
             val ws = RoundedCornerShape(20.dp)
             Column(
                 Modifier.fillMaxWidth().clip(ws)
@@ -826,7 +1207,7 @@ fun HomeTab(p: Prefs, tick: Int, themeMode: Int, onTheme: (Int) -> Unit, askNoti
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Badge("⚠️", Orange)
+                    Badge("warn", Orange)
                     Spacer(Modifier.width(10.dp))
                     Text(tr("سرویس دسترسی‌پذیری فعال نیست", "Accessibility service is off"), color = pal.ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 }
@@ -845,18 +1226,18 @@ fun HomeTab(p: Prefs, tick: Int, themeMode: Int, onTheme: (Int) -> Unit, askNoti
 
         Group("") {
             ToggleRow(
-                "🖱️", Blue,
+                "cursor", Blue,
                 tr("نشانگر و تاچ‌پد", "Pointer and touchpad"),
                 when {
                     !active -> tr("سرویس دسترسی‌پذیری فعال نیست", "Accessibility service is off")
                     enabled -> tr("روشن است", "On")
-                    else -> tr("خاموش است", "Off")
+                    else -> tr("برای شروع این کلید را روشن کن", "Turn this on to start")
                 },
                 enabled
             ) { enabled = it; p.enabled = it }
             HDivider()
             ToggleRow(
-                "🎥", Red,
+                "rec", Red,
                 tr("حالت ضبط", "Record mode"),
                 tr("تاچ‌پد از فیلم صفحه حذف می‌شود ولی کار می‌کند", "The pad is hidden from recordings but still works"),
                 rec
@@ -912,7 +1293,7 @@ fun HomeTab(p: Prefs, tick: Int, themeMode: Int, onTheme: (Int) -> Unit, askNoti
             HDivider()
             Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Badge("🎨", Pink)
+                    Badge("palette", Pink)
                     Spacer(Modifier.width(12.dp))
                     Text(tr("رنگ نشانگر", "Cursor color"), color = pal.ink, fontSize = 16.sp)
                 }
@@ -933,31 +1314,31 @@ fun HomeTab(p: Prefs, tick: Int, themeMode: Int, onTheme: (Int) -> Unit, askNoti
                     }
                 }
             }
-            SliderRow("🌈", Orange, tr("رنگ دلخواه", "Custom hue"), "", hue, 0f..360f) {
+            SliderRow("rainbow", Orange, tr("رنگ دلخواه", "Custom hue"), "", hue, 0f..360f) {
                 hue = it
                 cColor = Color.hsv(hue, 1f, bri).toArgb()
                 p.cursorColor = cColor
             }
-            SliderRow("💡", Yellow, tr("روشنی رنگ", "Color brightness"), "", bri, 0.3f..1f) {
+            SliderRow("sun", Yellow, tr("روشنی رنگ", "Color brightness"), "", bri, 0.3f..1f) {
                 bri = it
                 cColor = Color.hsv(hue, 1f, bri).toArgb()
                 p.cursorColor = cColor
             }
             HDivider()
-            SliderRow("📏", Blue, tr("اندازه", "Size"), "${curSize.roundToInt()}", curSize, 14f..64f) {
+            SliderRow("size", Blue, tr("اندازه", "Size"), "${curSize.roundToInt()}", curSize, 14f..64f) {
                 curSize = it; p.sizeDp = it.roundToInt()
             }
-            SliderRow("👁️", Teal, tr("شفافیت", "Opacity"), "${curAlpha.roundToInt()}%", curAlpha, 20f..100f) {
+            SliderRow("eye", Teal, tr("شفافیت", "Opacity"), "${curAlpha.roundToInt()}%", curAlpha, 20f..100f) {
                 curAlpha = it; p.cursorAlpha = it.roundToInt()
             }
             HDivider()
-            ToggleRow("🌓", Indigo, tr("سایه", "Shadow"), tr("دیده شدن روی زمینه‌های روشن و تیره", "Easier to see on light and dark backgrounds"), shadow) {
+            ToggleRow("contrast", Indigo, tr("سایه", "Shadow"), tr("دیده شدن روی زمینه‌های روشن و تیره", "Easier to see on light and dark backgrounds"), shadow) {
                 shadow = it; p.shadow = it
             }
             HDivider()
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Badge("✨", Orange)
+                    Badge("sparkle", Orange)
                     Spacer(Modifier.width(12.dp))
                     Text(tr("انیمیشن کلیک", "Click animation"), color = pal.ink, fontSize = 16.sp)
                 }
@@ -975,39 +1356,39 @@ fun HomeTab(p: Prefs, tick: Int, themeMode: Int, onTheme: (Int) -> Unit, askNoti
         }
 
         Group(tr("حرکت و کلیک", "Movement and clicks")) {
-            SliderRow("⚡", Orange, tr("سرعت نشانگر", "Cursor speed"), String.format("%.1f", speed), speed, 0.5f..6f) {
+            SliderRow("bolt", Orange, tr("سرعت نشانگر", "Cursor speed"), String.format("%.1f", speed), speed, 0.5f..6f) {
                 speed = it; p.speed = it
             }
             HDivider()
-            ToggleRow("🚀", Red, tr("شتاب", "Acceleration"), tr("حرکت آهسته دقیق، حرکت تند دور", "Slow is precise, fast goes far"), accel) {
+            ToggleRow("play", Red, tr("شتاب", "Acceleration"), tr("حرکت آهسته دقیق، حرکت تند دور", "Slow is precise, fast goes far"), accel) {
                 accel = it; p.accel = it
             }
             HDivider()
-            ToggleRow("📳", Pink, tr("لرزش هنگام کلیک", "Vibrate on click"), null, haptic) { haptic = it; p.haptic = it }
+            ToggleRow("vibrate", Pink, tr("لرزش هنگام کلیک", "Vibrate on click"), null, haptic) { haptic = it; p.haptic = it }
             HDivider()
-            ToggleRow("🖱️", Blue, tr("دکمه‌ی کلیک راست", "Right-click button"), tr("پایین سمت راست تاچ‌پد (لمس طولانی)", "Bottom-right of the pad (long press)"), rightBtn) {
+            ToggleRow("pad", Blue, tr("دکمه‌ی کلیک راست", "Right-click button"), tr("پایین سمت راست تاچ‌پد (لمس طولانی)", "Bottom-right of the pad (long press)"), rightBtn) {
                 rightBtn = it; p.rightBtn = it
             }
             HDivider()
             ToggleRow(
-                "↔️", Teal, tr("سوایپ از لبه‌ها", "Edge swipes"),
+                "swap", Teal, tr("سوایپ از لبه‌ها", "Edge swipes"),
                 tr("چپ/راست: بازگشت، پایین: هوم، پایین و نگه‌داشتن: برنامه‌های اخیر", "Left/right: back, bottom: home, bottom and hold: recents"),
                 edge
             ) { edge = it; p.edge = it }
             HDivider()
-            SliderRow("✋", Indigo, tr("تأخیر قبل از درگ", "Drag hold delay"), "${dragHold.roundToInt()} ms", dragHold, 0f..1000f) {
+            SliderRow("touch", Indigo, tr("تأخیر قبل از درگ", "Drag hold delay"), "${dragHold.roundToInt()} ms", dragHold, 0f..1000f) {
                 dragHold = it; p.dragHold = it.roundToInt()
             }
         }
 
         Group(tr("اسکرول و زوم", "Scroll and zoom")) {
             ToggleRow(
-                "🔄", Green, tr("جهت اسکرول برعکس", "Reverse scroll direction"),
+                "refresh", Green, tr("جهت اسکرول برعکس", "Reverse scroll direction"),
                 tr("خاموش: مثل گوشی، روشن: مثل ویندوز", "Off: phone style, On: Windows style"),
                 scrollRev
             ) { scrollRev = it; p.scrollReverse = it }
             HDivider()
-            SliderRow("📜", Orange, tr("حساسیت اسکرول", "Scroll sensitivity"), String.format("%.1f", scrollSens), scrollSens, 0.4f..3f) {
+            SliderRow("scroll", Orange, tr("حساسیت اسکرول", "Scroll sensitivity"), String.format("%.1f", scrollSens), scrollSens, 0.4f..3f) {
                 scrollSens = it; p.scrollSens = it
             }
             Text(
@@ -1017,7 +1398,7 @@ fun HomeTab(p: Prefs, tick: Int, themeMode: Int, onTheme: (Int) -> Unit, askNoti
         }
 
         Group(tr("تاچ‌پد", "Touchpad")) {
-            SliderRow("👁️", Teal, tr("شفافیت", "Opacity"), "${padAlpha.roundToInt()}%", padAlpha, 0f..100f) {
+            SliderRow("eye", Teal, tr("شفافیت", "Opacity"), "${padAlpha.roundToInt()}%", padAlpha, 0f..100f) {
                 padAlpha = it; p.padAlpha = it.roundToInt()
             }
             AnimatedVisibility(visible = padAlpha < 4f) {
@@ -1027,14 +1408,14 @@ fun HomeTab(p: Prefs, tick: Int, themeMode: Int, onTheme: (Int) -> Unit, askNoti
                 )
             }
             HDivider()
-            SliderRow("📐", Blue, tr("اندازه", "Size"), "${padWidth.roundToInt()}", padWidth, 160f..380f) {
+            SliderRow("size", Blue, tr("اندازه", "Size"), "${padWidth.roundToInt()}", padWidth, 160f..380f) {
                 padWidth = it; p.padWidthDp = it.roundToInt()
             }
             HDivider()
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 val cur = Themes.pad[theme.coerceIn(0, Themes.pad.size - 1)]
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Badge("🎨", Pink)
+                    Badge("palette", Pink)
                     Spacer(Modifier.width(12.dp))
                     Text(tr("رنگ تاچ‌پد", "Pad color"), color = pal.ink, fontSize = 16.sp, modifier = Modifier.weight(1f))
                     Text(if (lang == "en") cur.en else cur.name, color = pal.mute, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
@@ -1053,7 +1434,7 @@ fun HomeTab(p: Prefs, tick: Int, themeMode: Int, onTheme: (Int) -> Unit, askNoti
                 }
             }
             HDivider()
-            ToggleRow("🔒", Red, tr("قفل جای تاچ‌پد", "Lock pad position"), tr("با کشیدن اتفاقی جابه‌جا نشود", "Prevents accidental moving"), locked) {
+            ToggleRow("lock", Red, tr("قفل جای تاچ‌پد", "Lock pad position"), tr("با کشیدن اتفاقی جابه‌جا نشود", "Prevents accidental moving"), locked) {
                 locked = it; p.padLocked = it
             }
         }
@@ -1061,7 +1442,7 @@ fun HomeTab(p: Prefs, tick: Int, themeMode: Int, onTheme: (Int) -> Unit, askNoti
         Group(tr("ظاهر برنامه", "App appearance")) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Badge("🌗", Indigo)
+                    Badge("contrast", Indigo)
                     Spacer(Modifier.width(12.dp))
                     Text(tr("حالت نمایش", "Display mode"), color = pal.ink, fontSize = 16.sp)
                 }
@@ -1071,7 +1452,7 @@ fun HomeTab(p: Prefs, tick: Int, themeMode: Int, onTheme: (Int) -> Unit, askNoti
 
         Group(tr("اعلان و ماندگاری", "Notification and keep-alive")) {
             ToggleRow(
-                "🔔", Red, tr("نمایش اعلان روشن/خاموش", "Show on/off notification"),
+                "bell", Red, tr("نمایش اعلان روشن/خاموش", "Show on/off notification"),
                 tr("یک اعلان ثابت با دکمه‌ی روشن و خاموش کردن نشانگر", "A persistent notification with an on/off button"),
                 notif
             ) {
@@ -1082,7 +1463,7 @@ fun HomeTab(p: Prefs, tick: Int, themeMode: Int, onTheme: (Int) -> Unit, askNoti
             if (notif && !allowed) {
                 HDivider()
                 LinkRow(
-                    "🚫", Orange, tr("اجازه‌ی اعلان داده نشده", "Notifications are blocked"),
+                    "block", Orange, tr("اجازه‌ی اعلان داده نشده", "Notifications are blocked"),
                     tr("برای دیدن اعلان، اجازه‌ی اعلان را در تنظیمات روشن کن", "Turn notifications on in system settings to see it")
                 ) {
                     openIntent(
@@ -1094,11 +1475,11 @@ fun HomeTab(p: Prefs, tick: Int, themeMode: Int, onTheme: (Int) -> Unit, askNoti
                 }
             }
             HDivider()
-            LinkRow("🔋", Green, tr("تنظیمات باتری", "Battery settings"), tr("برای این برنامه «بدون محدودیت» را انتخاب کن", "Set this app to No restrictions")) {
+            LinkRow("battery", Green, tr("تنظیمات باتری", "Battery settings"), tr("برای این برنامه «بدون محدودیت» را انتخاب کن", "Set this app to No restrictions")) {
                 openIntent(ctx, Intent(AndroidSettings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS), fail)
             }
             HDivider()
-            LinkRow("ℹ️", Blue, tr("اطلاعات برنامه", "App info"), null) {
+            LinkRow("info", Blue, tr("اطلاعات برنامه", "App info"), null) {
                 openIntent(
                     ctx,
                     Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName)),
@@ -1109,17 +1490,20 @@ fun HomeTab(p: Prefs, tick: Int, themeMode: Int, onTheme: (Int) -> Unit, askNoti
 
         BazaarGroup()
 
-        Box(
+        Row(
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(18.dp))
                 .background(if (pal.dark) Color(0xFF16263F) else Color(0xFFDCE8FA))
                 .bounce { showDialog = true }
                 .padding(vertical = 16.dp),
-            contentAlignment = Alignment.Center
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
         ) {
+            Ico("refresh", Blue, 22.dp)
+            Spacer(Modifier.width(10.dp))
             Text(
-                "🔄  " + tr("بازیابی همه‌ی تنظیمات", "Reset all settings"),
+                tr("بازیابی همه‌ی تنظیمات", "Reset all settings"),
                 color = Blue, fontSize = 17.sp, fontWeight = FontWeight.SemiBold
             )
         }
@@ -1182,15 +1566,15 @@ fun BazaarGroup() {
     val miss = tr("بازار روی گوشی نصب نیست", "Bazaar is not installed")
     Group(tr("بازار", "Bazaar")) {
         LinkRow(
-            "⭐", Yellow, tr("امتیاز و نظر در بازار", "Rate and review on Bazaar"),
+            "star", Yellow, tr("امتیاز و نظر در بازار", "Rate and review on Bazaar"),
             tr("اگر برنامه به کارت اومده، نظرت برای ما ارزشمنده", "If you like the app, your review means a lot")
         ) { openBazaar(ctx, Intent.ACTION_EDIT, "bazaar://details?id=" + ctx.packageName, miss) }
         HDivider()
-        LinkRow("📱", Blue, tr("صفحه‌ی برنامه در بازار", "App page on Bazaar"), null) {
+        LinkRow("phone", Blue, tr("صفحه‌ی برنامه در بازار", "App page on Bazaar"), null) {
             openBazaar(ctx, Intent.ACTION_VIEW, "bazaar://details?id=" + ctx.packageName, miss)
         }
         HDivider()
-        LinkRow("🧩", Green, tr("برنامه‌های دیگر ما", "More apps from us"), null) {
+        LinkRow("apps", Green, tr("برنامه‌های دیگر ما", "More apps from us"), null) {
             openBazaar(ctx, Intent.ACTION_VIEW, "bazaar://collection?slug=by_author&aid=931622196156", miss)
         }
     }
@@ -1198,84 +1582,115 @@ fun BazaarGroup() {
 
 // ---------- آموزش ----------
 
-private class Tut(val e: String, val tf: String, val te: String, val bf: String, val be: String)
+private class Tut(val k: String, val tf: String, val te: String, val bf: String, val be: String)
 
 private val TUTORIALS = listOf(
     Tut(
-        "🚀", "شروع سریع", "Quick start",
+        "play", "شروع سریع", "Quick start",
         "۱) برنامه را باز کن.\n" +
             "۲) در تنظیمات دسترسی‌پذیری گوشی، سرویس «نشانگر موس» را روشن کن (دکمه‌اش در برنامه هست).\n" +
             "۳) اگر گزینه خاکستری بود (اندروید ۱۳ به بالا): تنظیمات گوشی ← برنامه‌ها ← نشانگر موس ← سه‌نقطه‌ی بالا ← «اجازه‌ی تنظیمات محدودشده»، بعد دوباره روشنش کن.\n" +
-            "۴) به برنامه برگرد؛ نشانگر و تاچ‌پد روی صفحه ظاهر می‌شوند.\n\nاین کار فقط یک‌بار لازم است.",
+            "۴) به برنامه برگرد و در بخش تنظیمات، کلید «نشانگر و تاچ‌پد» را روشن کن. نشانگر خودکار روشن نمی‌شود.\n\nدسترسی‌پذیری فقط یک‌بار لازم است.",
         "1) Open the app.\n" +
             "2) In your phone's Accessibility settings, turn on the Mouse Pointer service (the app has a button for it).\n" +
             "3) If it is greyed out (Android 13+): Phone settings, Apps, this app, three-dot menu, Allow restricted settings, then turn it on again.\n" +
-            "4) Go back to the app; the cursor and touchpad appear on screen.\n\nYou only do this once."
+            "4) Go back to the app and switch on Pointer and touchpad in Settings. The pointer does not turn on by itself.\n\nAccessibility is needed only once."
     ),
     Tut(
-        "👆", "حرکات تاچ‌پد", "Touchpad gestures",
+        "touch", "حرکات تاچ‌پد", "Touchpad gestures",
         "• یک انگشت: حرکت نشانگر\n• تپ: کلیک\n• دو تپ و بعد کشیدن (تپ دوم را نگه دار و بکش): درگ\n• دو تپ سریع بدون کشیدن: دابل‌کلیک\n• تپ دو انگشتی: لمس طولانی\n• دکمه‌ی «کلیک راست» پایین سمت راست تاچ‌پد: لمس طولانی (اندروید کلیک راست واقعی ندارد)\n• کشیدن دو انگشت: اسکرول\n• جمع یا باز کردن دو انگشت: زوم",
         "• One finger: move the cursor\n• Tap: click\n• Double-tap and drag (hold the second tap): drag\n• Fast double-tap without dragging: double click\n• Two-finger tap: long press\n• Right-click button at the pad's bottom-right: long press (Android has no real right-click)\n• Two-finger drag: scroll\n• Pinch or spread two fingers: zoom"
     ),
     Tut(
-        "📜", "اسکرول، درگ و زوم", "Scroll, drag and zoom",
+        "scroll", "اسکرول، درگ و زوم", "Scroll, drag and zoom",
         "اندروید در بیشتر گوشی‌ها اجازه نمی‌دهد وقتی انگشتت روی تاچ‌پد است، لمس شبیه‌سازی‌شده هم‌زمان اجرا شود. برای همین اسکرول، درگ و زوم بعد از برداشتن انگشت اجرا می‌شوند.\n\nاسکرول: دو انگشت را بکش و رها کن. با «حساسیت اسکرول» مقدارش را تنظیم کن و با «جهت اسکرول برعکس» جهت را مثل ویندوز کن.\n\nدرگ: «تأخیر قبل از درگ» مدت نگه‌داشتن اولیه است. برای انتخاب متن و جابه‌جایی آیکون حدود ۴۵۰ میلی‌ثانیه خوب است.\n\nزوم: دو انگشت را از هم دور یا نزدیک کن و رها کن.",
         "On most phones Android does not allow a simulated touch while your real finger is on the pad. So scroll, drag and zoom run after you lift your fingers.\n\nScroll: drag two fingers and release. Adjust it with Scroll sensitivity, and flip the direction with Reverse scroll direction.\n\nDrag: Drag hold delay is the initial hold time. About 450 ms works for selecting text and moving icons.\n\nZoom: spread or pinch two fingers and release."
     ),
     Tut(
-        "↔️", "سوایپ لبه‌ها", "Edge swipes",
+        "swap", "سوایپ لبه‌ها", "Edge swipes",
         "اگر روشن باشد:\n• شروع از لبه‌ی چپ یا راست تاچ‌پد و کشیدن به داخل: بازگشت\n• شروع از لبه‌ی پایین و کشیدن به بالا: هوم\n• همان کشیدن و چند لحظه نگه‌داشتن قبل از برداشتن انگشت: برنامه‌های اخیر\n\nاگر اتفاقی فعال می‌شوند، خاموشش کن.",
         "When enabled:\n• Start at the pad's left or right edge and swipe inward: Back\n• Start at the bottom edge and swipe up: Home\n• Same swipe, then hold briefly before lifting: Recents\n\nTurn it off if it triggers by accident."
     ),
     Tut(
-        "🧲", "جابه‌جایی و قفل تاچ‌پد", "Moving and locking the pad",
+        "pad", "جابه‌جایی و قفل تاچ‌پد", "Moving and locking the pad",
         "نوار باریک بالای تاچ‌پد را بگیر و بکش تا جابه‌جا شود. جای حالت عمودی و افقی جدا ذخیره می‌شود.\n\nبا «قفل جای تاچ‌پد» دیگر با کشیدن اتفاقی جابه‌جا نمی‌شود. نشانگر نمی‌تواند از صفحه‌ی گوشی بیرون برود.",
         "Grab the thin bar at the top of the pad and drag to move it. Portrait and landscape positions are saved separately.\n\nLock pad position stops accidental moves. The cursor can never leave the phone screen."
     ),
     Tut(
-        "🎨", "نشانگر: شکل و رنگ", "Cursor: shape and color",
+        "palette", "نشانگر: شکل و رنگ", "Cursor: shape and color",
         "• شکل: ۸ مدل\n• رنگ: ۲۰ رنگ آماده یا رنگ دلخواه با دو نوار «رنگ دلخواه» و «روشنی». حاشیه‌ی نشانگر خودکار سیاه یا سفید می‌شود تا همیشه دیده شود.\n• اندازه، شفافیت و سایه\n• انیمیشن کلیک: خاموش، حلقه یا ضربه، با ۶ رنگ\n• شتاب: حرکت آهسته دقیق و حرکت تند دور، مثل لپ‌تاپ",
         "• Shape: 8 styles\n• Color: 20 presets or any color with the Custom hue and Brightness sliders. The outline automatically turns black or white so the cursor stays visible.\n• Size, opacity and shadow\n• Click animation: off, ring or pulse, in 6 colors\n• Acceleration: slow is precise, fast goes far, like a laptop"
     ),
     Tut(
-        "🖼️", "رنگ و شفافیت تاچ‌پد", "Pad color and opacity",
+        "eye", "رنگ و شفافیت تاچ‌پد", "Pad color and opacity",
         "۲۶ رنگ آماده داری. شفافیت را تا ۰٪ می‌توانی پایین بیاوری؛ تاچ‌پد نامرئی است ولی همچنان کار می‌کند. اگر جایش را فراموش کردی، شفافیت را از برنامه بالا ببر.",
         "There are 26 color themes. You can lower the opacity to 0%; the pad is then invisible but still works. If you forget where it is, raise the opacity in the app."
     ),
     Tut(
-        "🎥", "ضبط صفحه", "Screen recording",
+        "rec", "ضبط صفحه", "Screen recording",
         "برای فیلم‌برداری «حالت ضبط» را روشن کن (از برنامه یا کاشی سریع «حالت ضبط»). تاچ‌پد نامرئی می‌شود ولی همچنان کار می‌کند و فقط نشانگر در فیلم دیده می‌شود. بعد از ضبط خاموشش کن.",
         "Before recording, turn on Record mode (in the app or with the Record mode quick tile). The pad becomes invisible but keeps working, and only the cursor appears in the video. Turn it off afterwards."
     ),
     Tut(
-        "🌗", "ظاهر برنامه", "App appearance",
+        "contrast", "ظاهر برنامه", "App appearance",
         "در بخش «ظاهر برنامه» می‌توانی حالت نمایش را روی «سیستم» (پیروی از تنظیم گوشی)، «روشن» یا «تیره» بگذاری.",
         "In App appearance you can set the display mode to System (follows your phone), Light or Dark."
     ),
     Tut(
-        "🔔", "اعلان و میانبرها", "Notification and shortcuts",
+        "bell", "اعلان و میانبرها", "Notification and shortcuts",
         "• اعلان: در بخش «اعلان و ماندگاری» می‌توانی نمایش اعلان روشن/خاموش را روشن یا خاموش کنی. اندروید ۱۳ به بالا برای نمایش اعلان اجازه می‌خواهد. اگر اعلان را پاک کنی، چند لحظه بعد دوباره ظاهر می‌شود (مگر اینکه نمایش اعلان را خاموش کرده باشی).\n• کاشی‌های سریع: پرده‌ی تنظیمات سریع ← ویرایش (مداد) ← کاشی‌های «نشانگر موس» و «حالت ضبط» را به بالا بکش.",
         "• Notification: in Notification and keep-alive you can turn the on/off notification on or off. Android 13+ asks for permission to show it. If you swipe it away it comes back shortly (unless you turned the notification off).\n• Quick tiles: open Quick Settings, tap Edit (pencil) and drag the Mouse Pointer and Record mode tiles up."
     ),
     Tut(
-        "🔋", "خاموش نشدن با بستن برنامه", "Keeping it running",
+        "battery", "خاموش نشدن با بستن برنامه", "Keeping it running",
         "بستن ساده‌ی برنامه مشکلی ایجاد نمی‌کند. ولی ضربدر (پاک‌سازی همه) در لیست برنامه‌های اخیر بعضی گوشی‌ها (مثل شیائومی) برنامه را کامل می‌بندد و اندروید سرویس دسترسی‌پذیری را هم خاموش می‌کند. برای جلوگیری:\n\n۱) برنامه را در لیست برنامه‌های اخیر قفل کن (انگشت را روی کارت برنامه نگه دار ← Lock).\n۲) در تنظیمات باتری برای این برنامه «بدون محدودیت» را انتخاب کن.\n۳) در شیائومی: «شروع خودکار» (Autostart) را روشن کن.",
         "Simply swiping the app away is fine. But on some phones (like Xiaomi) the X (clear all) button in recents kills the app and Android turns the accessibility service off too. To prevent this:\n\n1) Lock the app in recents (long-press its card, Lock).\n2) In battery settings set this app to No restrictions.\n3) On Xiaomi: enable Autostart for the app."
     ),
     Tut(
-        "🔒", "حریم خصوصی", "Privacy",
+        "shield", "حریم خصوصی", "Privacy",
         "برنامه به اینترنت دسترسی ندارد و هیچ اطلاعاتی ارسال یا ذخیره نمی‌کند. محتوای صفحه و چیزهایی که تایپ می‌کنی را نمی‌خواند. دسترسی‌پذیری فقط برای کشیدن نشانگر روی برنامه‌ها و اجرای کلیک، اسکرول، درگ و زوم به‌جای انگشت تو لازم است.",
         "The app has no internet access and never sends or stores your data. It does not read the screen or what you type. Accessibility is only used to draw the cursor over apps and to perform clicks, scrolls, drags and zoom for you."
     ),
     Tut(
-        "🛠️", "رفع مشکل", "Troubleshooting",
+        "gear", "رفع مشکل", "Troubleshooting",
         "• نشانگر نمی‌آید: سرویس دسترسی‌پذیری و کلید روشن/خاموش را بررسی کن.\n• کلیک کار نمی‌کند: سرویس را یک‌بار از تنظیمات دسترسی‌پذیری خاموش و روشن کن.\n• درگ کار نکرد: «تأخیر قبل از درگ» را کم یا زیاد کن.\n• اعلان نمی‌آید: اجازه‌ی اعلان و کلید نمایش اعلان را بررسی کن.\n• بعضی برنامه‌ها (مثل بانک‌ها) لمس شبیه‌سازی‌شده را مسدود می‌کنند.\n• اگر چیزی درست نشد، از بخش «پشتیبانی» پیام بده.",
         "• No cursor: check the accessibility service and the on/off switch.\n• Clicks don't work: turn the service off and on in Accessibility settings.\n• Drag fails: raise or lower Drag hold delay.\n• No notification: check the notification permission and the Show notification switch.\n• Some apps (like banking apps) block simulated touches.\n• Still stuck? Message us from the Support tab."
     )
 )
 
+private val STEP = Regex("^([۰-۹0-9])\\)\\s*(.*)$")
+
 @Composable
-fun AccRow(emoji: String, c: Color, title: String, body: String, startOpen: Boolean) {
+fun RichBody(body: String, c: Color) {
+    val pal = LocalPal.current
+    Column(
+        Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        for (line in body.split("\n")) {
+            if (line.isBlank()) {
+                Spacer(Modifier.height(2.dp))
+                continue
+            }
+            val m = STEP.matchEntire(line)
+            if (m != null) {
+                Row(verticalAlignment = Alignment.Top) {
+                    NumBadge(m.groupValues[1], c)
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        m.groupValues[2], color = pal.mute, fontSize = 14.sp, lineHeight = 24.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            } else {
+                Text(line, color = pal.mute, fontSize = 14.sp, lineHeight = 26.sp)
+            }
+        }
+    }
+}
+
+@Composable
+fun AccRow(kind: String, c: Color, title: String, body: String, startOpen: Boolean) {
     val pal = LocalPal.current
     var open by remember { mutableStateOf(startOpen) }
     val rot by animateFloatAsState(if (open) 45f else 0f, label = "plus")
@@ -1284,16 +1699,13 @@ fun AccRow(emoji: String, c: Color, title: String, body: String, startOpen: Bool
             Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Badge(emoji, c)
+            Badge(kind, c)
             Spacer(Modifier.width(12.dp))
             Text(title, color = pal.ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             Text("+", color = Blue, fontSize = 24.sp, modifier = Modifier.graphicsLayer { rotationZ = rot })
         }
         AnimatedVisibility(visible = open) {
-            Text(
-                body, color = pal.mute, fontSize = 14.sp, lineHeight = 26.sp,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
-            )
+            RichBody(body, c)
         }
     }
 }
@@ -1307,11 +1719,11 @@ fun GuideTab() {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text(tr("📖 آموزش کامل", "📖 Complete guide"), color = pal.ink, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+        Text(tr("آموزش کامل", "Complete guide"), color = pal.ink, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
         Group("") {
             TUTORIALS.forEachIndexed { i, t ->
                 if (i > 0) HDivider()
-                AccRow(t.e, cols[i % cols.size], if (en) t.te else t.tf, if (en) t.be else t.bf, i == 0)
+                AccRow(t.k, cols[i % cols.size], if (en) t.te else t.tf, if (en) t.be else t.bf, i == 0)
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -1322,7 +1734,7 @@ fun GuideTab() {
 
 @Composable
 fun ContactRow(
-    emoji: String,
+    kind: String,
     c: Color,
     label: String,
     value: String,
@@ -1336,11 +1748,11 @@ fun ContactRow(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Badge(emoji, c, 40.dp, 20.sp, 12.dp)
+        Badge(kind, c, 40.dp, 12.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(label, color = pal.mute, fontSize = 12.sp)
-            Text(value, color = pal.ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text(value, color = pal.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         }
         TextBtn(copyLabel) { onCopy() }
         TextBtn(openLabel) { onOpen() }
@@ -1360,36 +1772,37 @@ fun SupportTab() {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
-        Text(tr("💬 پشتیبانی", "💬 Support"), color = pal.ink, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+        Text(tr("پشتیبانی", "Support"), color = pal.ink, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
         Text(
             tr(
-                "نظر، پیشنهاد یا گزارش مشکل داری؟ از روبیکا یا ایمیل پیام بده.",
-                "Have feedback, ideas or a problem to report? Message us on Rubika or by email."
+                "نظر، پیشنهاد یا گزارش مشکل داری؟ از روبیکا، وایب یا ایمیل پیام بده.",
+                "Have feedback, ideas or a problem to report? Message us on Rubika, Vibe or by email."
             ),
             color = pal.mute, fontSize = 15.sp, lineHeight = 26.sp
         )
+        ChannelCard()
         Group(tr("ارتباط با ما", "Contact us")) {
-            ContactRow("💬", Blue, "Rubika", "@Amirali_asli_1", copyLabel, openLabel,
-                { copyText(ctx, "@Amirali_asli_1", copied) },
-                { openIntent(ctx, Intent(Intent.ACTION_VIEW, Uri.parse("https://rubika.ir/Amirali_asli_1")), fail) })
+            ContactRow("chat", Blue, tr("روبیکا", "Rubika"), CHANNEL_ID, copyLabel, openLabel,
+                { copyText(ctx, CHANNEL_ID, copied) },
+                { openUrl(ctx, "https://rubika.ir/Support_iran_Studio", fail) })
             HDivider()
-            ContactRow("💬", Pink, "Rubika", "@BaLe_KaBiR", copyLabel, openLabel,
-                { copyText(ctx, "@BaLe_KaBiR", copied) },
-                { openIntent(ctx, Intent(Intent.ACTION_VIEW, Uri.parse("https://rubika.ir/BaLe_KaBiR")), fail) })
+            ContactRow("chat", Green, tr("وایب", "Vibe"), CHANNEL_ID, copyLabel, openLabel,
+                { copyText(ctx, CHANNEL_ID, copied) },
+                { openUrl(ctx, "https://web.vibegram.chat/", fail) })
             HDivider()
-            ContactRow("✉️", Orange, tr("ایمیل", "Email"), "ameraliking2@gmail.com", copyLabel, tr("ارسال", "Send"),
-                { copyText(ctx, "ameraliking2@gmail.com", copied) },
+            ContactRow("mail", Orange, tr("ایمیل", "Email"), SUPPORT_MAIL, copyLabel, tr("ارسال", "Send"),
+                { copyText(ctx, SUPPORT_MAIL, copied) },
                 {
                     openIntent(
                         ctx,
-                        Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:ameraliking2@gmail.com"))
+                        Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:" + SUPPORT_MAIL))
                             .putExtra(Intent.EXTRA_SUBJECT, subject),
                         fail
                     )
                 })
         }
         BazaarGroup()
-        Text(tr("نشانگر موس، نسخه‌ی ۲٫۳", "Mouse Pointer, version 2.3"), color = pal.mute, fontSize = 12.sp)
+        Text(tr("نشانگر موس، نسخه‌ی ۲٫۴", "Mouse Pointer, version 2.4"), color = pal.mute, fontSize = 12.sp)
         Spacer(Modifier.height(8.dp))
     }
 }
