@@ -19,8 +19,13 @@ class Prefs(ctx: Context) {
         prefs.edit().putFloat(k, v).apply()
     }
 
+    /**
+     * کاربر جدید: تا خودش روشن نکند خاموش است.
+     * کاربر قدیمی (خوش‌آمد را دیده و هرگز کلید را نزده): مثل قبل روشن است.
+     */
     var enabled: Boolean
-        get() = prefs.getBoolean("enabled", true)
+        get() = if (prefs.contains("enabled")) prefs.getBoolean("enabled", false)
+        else prefs.getBoolean("welcomeDone", false)
         set(v) { putB("enabled", v) }
 
     var recordMode: Boolean
@@ -136,10 +141,12 @@ class Prefs(ctx: Context) {
         val l = lang
         val w = welcomeDone
         val t = themeMode
+        val e = enabled
         prefs.edit().clear()
             .putString("lang", l)
             .putBoolean("welcomeDone", w)
             .putInt("themeMode", t)
+            .putBoolean("enabled", e)
             .apply()
     }
 }
