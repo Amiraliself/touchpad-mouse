@@ -36,9 +36,14 @@ class MouseService : AccessibilityService(), PadListener {
         @Volatile
         var instance: MouseService? = null
 
+        /** وضعیت آخرین تلاش برای ساخت اعلان: none, off, blocked, channel, error, shown */
+        @Volatile
+        var notifStatus: String = "none"
+
         private const val ACTION_TOGGLE = "com.cursorpad.app.TOGGLE"
         private const val ACTION_DISMISSED = "com.cursorpad.app.NOTIF_DISMISSED"
-        private const val CHANNEL = "cursorpad_channel"
+        private const val CHANNEL = "cursorpad_status"
+        private const val OLD_CHANNEL = "cursorpad_channel"
         private const val NOTIF_ID = 7
     }
 
@@ -143,6 +148,7 @@ class MouseService : AccessibilityService(), PadListener {
             nm.cancel(NOTIF_ID)
         }
         notifKey = -1
+        notifStatus = "none"
         instance = null
     }
 
@@ -188,21 +194,34 @@ class MouseService : AccessibilityService(), PadListener {
         if (!st.notif) {
             nm.cancel(NOTIF_ID)
             notifKey = -1
+            notifStatus = "off"
             return
         }
         if (!nm.areNotificationsEnabled()) {
             notifKey = -1
+            notifStatus = "blocked"
             return
         }
         val en = st.lang == "en"
         val on = st.enabled
         val key = (if (on) 1 else 0) + (if (en) 2 else 0)
-        if (key == notifKey) return
-        runCatching {
+        if (key == notifKey && notifStatus == "shown") return
+        try {
             val title = if (en) "Mouse Pointer" else "نشانگر موس"
-            nm.createNotificationChannel(
-                NotificationChannel(CHANNEL, title, NotificationManager.IMPORTANCE_LOW)
-            )
+            // کانال قدیمی (اهمیت کم) پاک می‌شود؛ کانال جدید اهمیت معمولی دارد ولی بی‌صدا است
+            runCatching { nm.deleteNotificationChannel(OLD_CHANNEL) }
+            val ch = NotificationChannel(CHANNEL, title, NotificationManager.IMPORTANCE_DEFAULT)
+            ch.setSound(null, null)
+            ch.enableVibration(false)
+            ch.enableLights(false)
+            ch.setShowBadge(false)
+            nm.createNotificationChannel(ch)
+            val cur = nm.getNotificationChannel(CHANNEL)
+            if (cur != null && cur.importance == NotificationManager.IMPORTANCE_NONE) {
+                notifKey = -1
+                notifStatus = "channel"
+                return
+            }
             val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
             val openIntent = Intent(this, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -222,12 +241,18 @@ class MouseService : AccessibilityService(), PadListener {
                 .setContentIntent(open)
                 .setDeleteIntent(dismiss)
                 .setOngoing(true)
+                .setOnlyAlertOnce(true)
                 .setShowWhen(false)
                 .setCategory(Notification.CATEGORY_SERVICE)
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .addAction(R.drawable.ic_tile, act, tog)
                 .build()
             nm.notify(NOTIF_ID, n)
             notifKey = key
+            notifStatus = "shown"
+        } catch (e: Exception) {
+            notifKey = -1
+            notifStatus = "error"
         }
     }
 
