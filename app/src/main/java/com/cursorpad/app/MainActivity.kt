@@ -1,7 +1,6 @@
 package com.cursorpad.app
 
 import android.Manifest
-import android.app.NotificationManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -10,6 +9,8 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings as AndroidSettings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -163,6 +164,8 @@ private val PALETTE: List<Int> = listOf(
 
 private const val CHANNEL_ID = "@Support_iran_Studio"
 private const val SUPPORT_MAIL = "SupportiranStudio@gmail.com"
+private const val RUBIKA_URL = "https://rubika.ir/Support_iran_Studio"
+private const val VIBE_URL = "https://vibegram.chat/Support_iran_Studio"
 
 private fun toast(ctx: Context, msg: String) {
     Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()
@@ -188,11 +191,6 @@ private fun openUrl(ctx: Context, url: String, fail: String) {
 
 private fun openBazaar(ctx: Context, action: String, uri: String, fail: String) {
     openIntent(ctx, Intent(action, Uri.parse(uri)).setPackage("com.farsitel.bazaar"), fail)
-}
-
-private fun notifAllowed(ctx: Context): Boolean {
-    val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-    return nm.areNotificationsEnabled()
 }
 
 private fun hsvOf(c: Int): FloatArray {
@@ -440,6 +438,25 @@ fun Badge(kind: String, c: Color, box: Dp = 32.dp, radius: Dp = 9.dp) {
         contentAlignment = Alignment.Center
     ) {
         Ico(kind, c, box * 0.58f)
+    }
+}
+
+/** اگر عکسی با این اسم در res/drawable باشد نشان می‌دهد، وگرنه آیکون کشیده‌شده */
+@Composable
+fun PicBadge(res: String?, kind: String, c: Color, box: Dp = 32.dp, radius: Dp = 9.dp) {
+    val ctx = LocalContext.current
+    val id = remember(res) {
+        if (res == null) 0 else ctx.resources.getIdentifier(res, "drawable", ctx.packageName)
+    }
+    if (id != 0) {
+        Image(
+            painter = painterResource(id),
+            contentDescription = null,
+            modifier = Modifier.size(box).clip(RoundedCornerShape(radius)),
+            contentScale = ContentScale.Crop
+        )
+    } else {
+        Badge(kind, c, box, radius)
     }
 }
 
@@ -747,13 +764,13 @@ fun SliderRow(
 }
 
 @Composable
-fun LinkRow(kind: String, c: Color, title: String, sub: String?, onClick: () -> Unit) {
+fun LinkRow(kind: String, c: Color, title: String, sub: String?, res: String? = null, onClick: () -> Unit) {
     val pal = LocalPal.current
     Row(
         Modifier.fillMaxWidth().clickable { onClick() }.padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Badge(kind, c)
+        PicBadge(res, kind, c)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f).padding(end = 8.dp)) {
             Text(title, color = pal.ink, fontSize = 16.sp)
@@ -915,7 +932,7 @@ fun ChannelCard() {
             Box(Modifier.width(5.dp).fillMaxHeight().background(Orange))
             Column(Modifier.weight(1f).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Badge("bell", Orange, 36.dp, 10.dp)
+                    PicBadge("ic_channels", "bell", Orange, 36.dp, 10.dp)
                     Spacer(Modifier.width(10.dp))
                     Text(tr("کانال‌های اطلاع‌رسانی", "Announcement channels"), color = pal.ink, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
                 }
@@ -929,12 +946,12 @@ fun ChannelCard() {
                 ChannelRow(
                     "ic_rubika", "R", Blue, tr("روبیکا", "Rubika"), tr("کپی", "Copy"), tr("عضویت", "Join"),
                     { copyText(ctx, CHANNEL_ID, copied) },
-                    { openUrl(ctx, "https://rubika.ir/Support_iran_Studio", fail) }
+                    { openUrl(ctx, RUBIKA_URL, fail) }
                 )
                 ChannelRow(
                     "ic_vibe", "V", Green, tr("وایب", "Vibe"), tr("کپی", "Copy"), tr("عضویت", "Join"),
                     { copyText(ctx, CHANNEL_ID, copied) },
-                    { openUrl(ctx, "https://web.vibegram.chat/", fail) }
+                    { openUrl(ctx, VIBE_URL, fail) }
                 )
             }
         }
@@ -1162,8 +1179,10 @@ fun HomeTab(p: Prefs, tick: Int, themeMode: Int, onTheme: (Int) -> Unit, askNoti
     val ctx = LocalContext.current
     val lang = LocalLang.current
     val active = remember(tick) { MouseService.instance != null }
-    val allowed = remember(tick) { notifAllowed(ctx) }
     val fail = tr("باز نشد", "Could not open")
+
+    var statusTick by remember { mutableIntStateOf(0) }
+    val nStatus = remember(tick, statusTick) { MouseService.notifStatus }
 
     var enabled by remember(tick) { mutableStateOf(p.enabled) }
     var rec by remember(tick) { mutableStateOf(p.recordMode) }
@@ -1459,12 +1478,41 @@ fun HomeTab(p: Prefs, tick: Int, themeMode: Int, onTheme: (Int) -> Unit, askNoti
                 notif = it
                 p.notif = it
                 if (it) askNotif()
+                Handler(Looper.getMainLooper()).postDelayed({ statusTick++ }, 900L)
             }
-            if (notif && !allowed) {
+            if (notif) {
+                HDivider()
+                val msg = when {
+                    !active -> tr(
+                        "اعلان فقط وقتی سرویس دسترسی‌پذیری روشن است ساخته می‌شود",
+                        "The notification is only created while the accessibility service is on"
+                    )
+                    nStatus == "shown" -> tr(
+                        "اعلان ساخته شد. اگر در پرده‌ی اعلان‌ها نمی‌بینی، تنظیمات اعلان گوشی را بررسی کن",
+                        "The notification was posted. If you can't see it, check your phone's notification settings"
+                    )
+                    nStatus == "blocked" -> tr(
+                        "اجازه‌ی اعلان برای برنامه خاموش است",
+                        "Notifications are turned off for this app"
+                    )
+                    nStatus == "channel" -> tr(
+                        "دسته‌ی اعلان این برنامه در تنظیمات گوشی خاموش شده",
+                        "This app's notification category is turned off in system settings"
+                    )
+                    nStatus == "error" -> tr(
+                        "ساخت اعلان خطا داد؛ دوباره امتحان کن",
+                        "Posting the notification failed; try again"
+                    )
+                    else -> tr("برای ساخت اعلان بزن", "Tap to post the notification")
+                }
+                LinkRow("bell", Teal, tr("ارسال دوباره‌ی اعلان", "Resend notification"), msg) {
+                    MouseService.instance?.refreshNotification()
+                    Handler(Looper.getMainLooper()).postDelayed({ statusTick++ }, 700L)
+                }
                 HDivider()
                 LinkRow(
-                    "block", Orange, tr("اجازه‌ی اعلان داده نشده", "Notifications are blocked"),
-                    tr("برای دیدن اعلان، اجازه‌ی اعلان را در تنظیمات روشن کن", "Turn notifications on in system settings to see it")
+                    "block", Orange, tr("تنظیمات اعلان گوشی", "Phone notification settings"),
+                    tr("«نمایش اعلان‌ها» و دسته‌ی اعلان این برنامه را روشن بگذار", "Keep notifications and this app's category turned on")
                 ) {
                     openIntent(
                         ctx,
@@ -1567,14 +1615,15 @@ fun BazaarGroup() {
     Group(tr("بازار", "Bazaar")) {
         LinkRow(
             "star", Yellow, tr("امتیاز و نظر در بازار", "Rate and review on Bazaar"),
-            tr("اگر برنامه به کارت اومده، نظرت برای ما ارزشمنده", "If you like the app, your review means a lot")
+            tr("اگر برنامه به کارت اومده، نظرت برای ما ارزشمنده", "If you like the app, your review means a lot"),
+            "ic_bazaar_rate"
         ) { openBazaar(ctx, Intent.ACTION_EDIT, "bazaar://details?id=" + ctx.packageName, miss) }
         HDivider()
-        LinkRow("phone", Blue, tr("صفحه‌ی برنامه در بازار", "App page on Bazaar"), null) {
+        LinkRow("phone", Blue, tr("صفحه‌ی برنامه در بازار", "App page on Bazaar"), null, "ic_bazaar_page") {
             openBazaar(ctx, Intent.ACTION_VIEW, "bazaar://details?id=" + ctx.packageName, miss)
         }
         HDivider()
-        LinkRow("apps", Green, tr("برنامه‌های دیگر ما", "More apps from us"), null) {
+        LinkRow("apps", Green, tr("برنامه‌های دیگر ما", "More apps from us"), null, "ic_bazaar_more") {
             openBazaar(ctx, Intent.ACTION_VIEW, "bazaar://collection?slug=by_author&aid=931622196156", miss)
         }
     }
@@ -1638,8 +1687,8 @@ private val TUTORIALS = listOf(
     ),
     Tut(
         "bell", "اعلان و میانبرها", "Notification and shortcuts",
-        "• اعلان: در بخش «اعلان و ماندگاری» می‌توانی نمایش اعلان روشن/خاموش را روشن یا خاموش کنی. اندروید ۱۳ به بالا برای نمایش اعلان اجازه می‌خواهد. اگر اعلان را پاک کنی، چند لحظه بعد دوباره ظاهر می‌شود (مگر اینکه نمایش اعلان را خاموش کرده باشی).\n• کاشی‌های سریع: پرده‌ی تنظیمات سریع ← ویرایش (مداد) ← کاشی‌های «نشانگر موس» و «حالت ضبط» را به بالا بکش.",
-        "• Notification: in Notification and keep-alive you can turn the on/off notification on or off. Android 13+ asks for permission to show it. If you swipe it away it comes back shortly (unless you turned the notification off).\n• Quick tiles: open Quick Settings, tap Edit (pencil) and drag the Mouse Pointer and Record mode tiles up."
+        "• اعلان: در بخش «اعلان و ماندگاری» می‌توانی نمایش اعلان روشن/خاموش را روشن یا خاموش کنی. اندروید ۱۳ به بالا برای نمایش اعلان اجازه می‌خواهد. اگر اعلان را پاک کنی، چند لحظه بعد دوباره ظاهر می‌شود (مگر اینکه نمایش اعلان را خاموش کرده باشی). همان‌جا وضعیت اعلان و دکمه‌ی «ارسال دوباره‌ی اعلان» هست.\n• کاشی‌های سریع: پرده‌ی تنظیمات سریع ← ویرایش (مداد) ← کاشی‌های «نشانگر موس» و «حالت ضبط» را به بالا بکش.",
+        "• Notification: in Notification and keep-alive you can turn the on/off notification on or off. Android 13+ asks for permission to show it. If you swipe it away it comes back shortly (unless you turned the notification off). The same section shows the notification status and a Resend button.\n• Quick tiles: open Quick Settings, tap Edit (pencil) and drag the Mouse Pointer and Record mode tiles up."
     ),
     Tut(
         "battery", "خاموش نشدن با بستن برنامه", "Keeping it running",
@@ -1653,8 +1702,8 @@ private val TUTORIALS = listOf(
     ),
     Tut(
         "gear", "رفع مشکل", "Troubleshooting",
-        "• نشانگر نمی‌آید: سرویس دسترسی‌پذیری و کلید روشن/خاموش را بررسی کن.\n• کلیک کار نمی‌کند: سرویس را یک‌بار از تنظیمات دسترسی‌پذیری خاموش و روشن کن.\n• درگ کار نکرد: «تأخیر قبل از درگ» را کم یا زیاد کن.\n• اعلان نمی‌آید: اجازه‌ی اعلان و کلید نمایش اعلان را بررسی کن.\n• بعضی برنامه‌ها (مثل بانک‌ها) لمس شبیه‌سازی‌شده را مسدود می‌کنند.\n• اگر چیزی درست نشد، از بخش «پشتیبانی» پیام بده.",
-        "• No cursor: check the accessibility service and the on/off switch.\n• Clicks don't work: turn the service off and on in Accessibility settings.\n• Drag fails: raise or lower Drag hold delay.\n• No notification: check the notification permission and the Show notification switch.\n• Some apps (like banking apps) block simulated touches.\n• Still stuck? Message us from the Support tab."
+        "• نشانگر نمی‌آید: سرویس دسترسی‌پذیری و کلید روشن/خاموش را بررسی کن.\n• کلیک کار نمی‌کند: سرویس را یک‌بار از تنظیمات دسترسی‌پذیری خاموش و روشن کن.\n• درگ کار نکرد: «تأخیر قبل از درگ» را کم یا زیاد کن.\n• اعلان نمی‌آید: بخش «اعلان و ماندگاری» را ببین؛ وضعیت اعلان و علتش آنجا نوشته شده.\n• بعضی برنامه‌ها (مثل بانک‌ها) لمس شبیه‌سازی‌شده را مسدود می‌کنند.\n• اگر چیزی درست نشد، از بخش «پشتیبانی» پیام بده.",
+        "• No cursor: check the accessibility service and the on/off switch.\n• Clicks don't work: turn the service off and on in Accessibility settings.\n• Drag fails: raise or lower Drag hold delay.\n• No notification: see Notification and keep-alive; the status and its reason are shown there.\n• Some apps (like banking apps) block simulated touches.\n• Still stuck? Message us from the Support tab."
     )
 )
 
@@ -1736,6 +1785,7 @@ fun GuideTab() {
 fun ContactRow(
     kind: String,
     c: Color,
+    res: String,
     label: String,
     value: String,
     copyLabel: String,
@@ -1748,7 +1798,7 @@ fun ContactRow(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Badge(kind, c, 40.dp, 12.dp)
+        PicBadge(res, kind, c, 40.dp, 12.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(label, color = pal.mute, fontSize = 12.sp)
@@ -1780,17 +1830,16 @@ fun SupportTab() {
             ),
             color = pal.mute, fontSize = 15.sp, lineHeight = 26.sp
         )
-        ChannelCard()
         Group(tr("ارتباط با ما", "Contact us")) {
-            ContactRow("chat", Blue, tr("روبیکا", "Rubika"), CHANNEL_ID, copyLabel, openLabel,
+            ContactRow("chat", Blue, "ic_rubika", tr("روبیکا", "Rubika"), CHANNEL_ID, copyLabel, openLabel,
                 { copyText(ctx, CHANNEL_ID, copied) },
-                { openUrl(ctx, "https://rubika.ir/Support_iran_Studio", fail) })
+                { openUrl(ctx, RUBIKA_URL, fail) })
             HDivider()
-            ContactRow("chat", Green, tr("وایب", "Vibe"), CHANNEL_ID, copyLabel, openLabel,
+            ContactRow("chat", Green, "ic_vibe", tr("وایب", "Vibe"), CHANNEL_ID, copyLabel, openLabel,
                 { copyText(ctx, CHANNEL_ID, copied) },
-                { openUrl(ctx, "https://web.vibegram.chat/", fail) })
+                { openUrl(ctx, VIBE_URL, fail) })
             HDivider()
-            ContactRow("mail", Orange, tr("ایمیل", "Email"), SUPPORT_MAIL, copyLabel, tr("ارسال", "Send"),
+            ContactRow("mail", Orange, "ic_gmail", tr("ایمیل", "Email"), SUPPORT_MAIL, copyLabel, tr("ارسال", "Send"),
                 { copyText(ctx, SUPPORT_MAIL, copied) },
                 {
                     openIntent(
@@ -1802,7 +1851,7 @@ fun SupportTab() {
                 })
         }
         BazaarGroup()
-        Text(tr("نشانگر موس، نسخه‌ی ۲٫۴", "Mouse Pointer, version 2.4"), color = pal.mute, fontSize = 12.sp)
+        Text(tr("نشانگر موس، نسخه‌ی ۲٫۵", "Mouse Pointer, version 2.5"), color = pal.mute, fontSize = 12.sp)
         Spacer(Modifier.height(8.dp))
     }
 }
