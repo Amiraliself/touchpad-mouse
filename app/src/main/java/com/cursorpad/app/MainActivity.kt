@@ -131,16 +131,17 @@ class Pal(
     val ink: Color,
     val mute: Color,
     val hair: Color,
-    val seg: Color
+    val seg: Color,
+    val soft: Color
 )
 
 private val LightPal = Pal(
     false, Color(0xFFF2F2F7), Color.White, Color(0xFF1C1C1E),
-    Color(0xFF8E8E93), Color(0xFFE5E5EA), Color(0xFFEFEFF4)
+    Color(0xFF8E8E93), Color(0xFFE5E5EA), Color(0xFFEFEFF4), Color(0xFF9A9AA2)
 )
 private val DarkPal = Pal(
     true, Color(0xFF000000), Color(0xFF1C1C1E), Color(0xFFFFFFFF),
-    Color(0xFF98989F), Color(0xFF38383A), Color(0xFF2C2C2E)
+    Color(0xFF98989F), Color(0xFF38383A), Color(0xFF2C2C2E), Color(0xFF8E8E96)
 )
 
 val LocalPal = compositionLocalOf { LightPal }
@@ -421,6 +422,18 @@ private fun DrawScope.icon(kind: String, c: Color, s: Float) {
             ln(5f, 12f, 10f, 17f)
             ln(10f, 17f, 19f, 7f)
         }
+        "copy" -> {
+            box(9f, 9f, 11f, 11f, 2.5f)
+            ln(5f, 13f, 5f, 6.5f)
+            ln(6.5f, 5f, 13f, 5f)
+        }
+        "open" -> {
+            box(4f, 6f, 14f, 14f, 3f)
+            ln(11f, 13f, 20f, 4f)
+            ln(14f, 4f, 20f, 4f)
+            ln(20f, 4f, 20f, 10f)
+        }
+        "send" -> poly(3f, 11f, 21f, 3f, 14f, 21f, 11f, 14f)
     }
 }
 
@@ -467,6 +480,17 @@ fun NumBadge(n: String, c: Color) {
         contentAlignment = Alignment.Center
     ) {
         Text(n, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+/** فلش نازک: به‌صورت پیش‌فرض به راست اشاره می‌کند و با rotation می‌چرخد */
+@Composable
+fun Chevron(rotation: Float, c: Color, size: Dp = 16.dp) {
+    Canvas(Modifier.size(size).graphicsLayer { rotationZ = rotation }) {
+        val s = this.size.width / 24f
+        val w = 1.7f * s
+        drawLine(c, Offset(9f * s, 5f * s), Offset(16f * s, 12f * s), w, StrokeCap.Round)
+        drawLine(c, Offset(16f * s, 12f * s), Offset(9f * s, 19f * s), w, StrokeCap.Round)
     }
 }
 
@@ -566,7 +590,8 @@ fun App(
         animateColorAsState(target.ink, spec, label = "ik").value,
         animateColorAsState(target.mute, spec, label = "mt").value,
         animateColorAsState(target.hair, spec, label = "hr").value,
-        animateColorAsState(target.seg, spec, label = "sg").value
+        animateColorAsState(target.seg, spec, label = "sg").value,
+        animateColorAsState(target.soft, spec, label = "sf").value
     )
     var tab by remember { mutableIntStateOf(0) }
     var welcome by remember { mutableStateOf(!p.welcomeDone) }
@@ -599,14 +624,20 @@ fun App(
 fun TopBar(onLang: (String) -> Unit) {
     val pal = LocalPal.current
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Badge("cursor", Blue, 48.dp, 14.dp)
+        Badge("cursor", Blue, 40.dp, 12.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(tr("نشانگر موس", "Mouse Pointer"), color = pal.ink, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
-            Text(tr("موس و تاچ‌پد برای گوشی", "Mouse and touchpad for your phone"), color = pal.mute, fontSize = 13.sp)
+            Text(
+                tr("نشانگر موس", "Mouse Pointer"), color = pal.ink,
+                fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.ExtraBold
+            )
+            Text(
+                tr("موس و تاچ‌پد برای گوشی", "Mouse and touchpad for your phone"),
+                color = pal.soft, fontSize = 12.sp, lineHeight = 16.sp
+            )
         }
         LangPill(LocalLang.current, onLang)
     }
@@ -625,9 +656,12 @@ fun LangPill(lang: String, onLang: (String) -> Unit) {
                     .clip(shape)
                     .background(bg)
                     .clickable { onLang(code) }
-                    .padding(horizontal = 12.dp, vertical = 5.dp)
+                    .padding(horizontal = 10.dp, vertical = 3.dp)
             ) {
-                Text(label, color = if (sel) Color.White else pal.mute, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    label, color = if (sel) Color.White else pal.mute,
+                    fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold
+                )
             }
         }
     }
@@ -636,13 +670,14 @@ fun LangPill(lang: String, onLang: (String) -> Unit) {
 @Composable
 fun BottomBar(sel: Int, onSel: (Int) -> Unit) {
     val pal = LocalPal.current
+    val tabOff = if (pal.dark) Color(0xFFAEAEB2) else Color(0xFF636366)
     val items = listOf(
         Triple("gear", tr("تنظیمات", "Settings"), Blue),
         Triple("book", tr("آموزش", "Guide"), Green),
         Triple("chat", tr("پشتیبانی", "Support"), Orange)
     )
     Column(Modifier.fillMaxWidth().background(pal.card).navigationBarsPadding()) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(pal.hair))
+        Box(Modifier.fillMaxWidth().height(0.5.dp).background(pal.hair))
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -650,9 +685,8 @@ fun BottomBar(sel: Int, onSel: (Int) -> Unit) {
             items.forEachIndexed { i, item ->
                 val on = i == sel
                 val bg by animateColorAsState(
-                    if (on) item.third.copy(alpha = 0.14f) else Color.Transparent, label = "tabbg"
+                    if (on) item.third.copy(alpha = 0.08f) else Color.Transparent, label = "tabbg"
                 )
-                val sc by animateFloatAsState(if (on) 1.12f else 1f, label = "tabsc")
                 Column(
                     Modifier
                         .weight(1f)
@@ -662,13 +696,14 @@ fun BottomBar(sel: Int, onSel: (Int) -> Unit) {
                         .padding(vertical = 7.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Ico(item.first, if (on) item.third else pal.mute, (22f * sc).dp)
+                    Ico(item.first, if (on) item.third else tabOff, 22.dp)
                     Spacer(Modifier.height(2.dp))
                     Text(
                         item.second,
-                        color = if (on) item.third else pal.mute,
+                        color = if (on) item.third else tabOff,
                         fontSize = 12.sp,
-                        fontWeight = if (on) FontWeight.Bold else FontWeight.Normal
+                        lineHeight = 16.sp,
+                        fontWeight = FontWeight.Medium
                     )
                 }
             }
@@ -679,27 +714,40 @@ fun BottomBar(sel: Int, onSel: (Int) -> Unit) {
 // ---------- اجزای مشترک ----------
 
 @Composable
-fun Group(title: String, content: @Composable ColumnScope.() -> Unit) {
+fun Group(
+    title: String,
+    radius: Dp = 20.dp,
+    outlined: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit
+) {
     val pal = LocalPal.current
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(radius)
     Column(Modifier.fillMaxWidth()) {
         if (title.isNotBlank()) {
             Text(
-                title.uppercase(), color = pal.mute, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(start = 10.dp, end = 10.dp, bottom = 8.dp)
+                title,
+                color = if (pal.dark) Color(0xFFC7C7CC) else Color(0xFF48484A),
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.padding(start = 6.dp, end = 6.dp, bottom = 16.dp)
             )
         }
+        val base = if (outlined) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().shadow(1.dp, shape)
+        val body = base.clip(shape).background(pal.card)
         Column(
-            Modifier.fillMaxWidth().shadow(1.dp, shape).clip(shape).background(pal.card),
+            if (outlined) body.border(1.dp, pal.hair, shape) else body,
             content = content
         )
     }
 }
 
 @Composable
-fun HDivider() {
+fun HDivider(start: Dp = 60.dp) {
     val pal = LocalPal.current
-    Box(Modifier.fillMaxWidth().padding(start = 60.dp).height(1.dp).background(pal.hair))
+    Box(
+        Modifier.fillMaxWidth().padding(start = start).height(0.5.dp)
+            .background(pal.hair.copy(alpha = 0.8f))
+    )
 }
 
 @Composable
@@ -764,19 +812,31 @@ fun SliderRow(
 }
 
 @Composable
-fun LinkRow(kind: String, c: Color, title: String, sub: String?, res: String? = null, onClick: () -> Unit) {
+fun LinkRow(
+    kind: String,
+    c: Color,
+    title: String,
+    sub: String?,
+    res: String? = null,
+    big: Boolean = false,
+    onClick: () -> Unit
+) {
     val pal = LocalPal.current
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Row(
-        Modifier.fillMaxWidth().clickable { onClick() }.padding(horizontal = 16.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().clickable { onClick() }
+            .padding(horizontal = 16.dp, vertical = if (big) 5.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        PicBadge(res, kind, c)
-        Spacer(Modifier.width(12.dp))
+        if (big) PicBadge(res, kind, c, 48.dp, 14.dp) else PicBadge(res, kind, c)
+        Spacer(Modifier.width(if (big) 14.dp else 12.dp))
         Column(Modifier.weight(1f).padding(end = 8.dp)) {
-            Text(title, color = pal.ink, fontSize = 16.sp)
-            if (sub != null) Text(sub, color = pal.mute, fontSize = 13.sp, lineHeight = 21.sp)
+            Text(title, color = pal.ink, fontSize = 16.sp, lineHeight = 22.sp)
+            if (sub != null) {
+                Text(sub, color = pal.soft, fontSize = 13.sp, lineHeight = if (big) 18.sp else 21.sp)
+            }
         }
-        Text(if (LocalLang.current == "en") "›" else "‹", color = pal.mute, fontSize = 24.sp)
+        Chevron(if (rtl) 180f else 0f, pal.mute.copy(alpha = 0.6f), 16.dp)
     }
 }
 
@@ -873,6 +933,28 @@ fun TextBtn(text: String, onClick: () -> Unit) {
         text, color = Blue, fontWeight = FontWeight.Bold, fontSize = 14.sp,
         modifier = Modifier.bounce(onClick).padding(horizontal = 10.dp, vertical = 8.dp)
     )
+}
+
+/** دکمه‌ی کپسولی شیشه‌ای: آیکون کوچک و متن آبی روی زمینه‌ی نیمه‌شفاف */
+@Composable
+fun GlassBtn(icon: String, text: String, onClick: () -> Unit) {
+    val pal = LocalPal.current
+    val shape = RoundedCornerShape(50)
+    val top = Blue.copy(alpha = if (pal.dark) 0.24f else 0.14f)
+    val bottom = Blue.copy(alpha = if (pal.dark) 0.12f else 0.06f)
+    Row(
+        Modifier
+            .clip(shape)
+            .background(Brush.verticalGradient(listOf(top, bottom)))
+            .border(1.dp, Blue.copy(alpha = if (pal.dark) 0.38f else 0.22f), shape)
+            .bounce(onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Ico(icon, Blue, 14.dp)
+        Spacer(Modifier.width(6.dp))
+        Text(text, color = Blue, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium)
+    }
 }
 
 // ---------- کانال اطلاع‌رسانی ----------
@@ -1212,7 +1294,7 @@ fun HomeTab(p: Prefs, tick: Int, themeMode: Int, onTheme: (Int) -> Unit, askNoti
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(22.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         ChannelCard()
 
@@ -1612,18 +1694,18 @@ fun HomeTab(p: Prefs, tick: Int, themeMode: Int, onTheme: (Int) -> Unit, askNoti
 fun BazaarGroup() {
     val ctx = LocalContext.current
     val miss = tr("بازار روی گوشی نصب نیست", "Bazaar is not installed")
-    Group(tr("بازار", "Bazaar")) {
+    Group(tr("بازار", "Bazaar"), 22.dp, true) {
         LinkRow(
             "star", Yellow, tr("امتیاز و نظر در بازار", "Rate and review on Bazaar"),
             tr("اگر برنامه به کارت اومده، نظرت برای ما ارزشمنده", "If you like the app, your review means a lot"),
-            "ic_bazaar_rate"
+            "ic_bazaar_rate", true
         ) { openBazaar(ctx, Intent.ACTION_EDIT, "bazaar://details?id=" + ctx.packageName, miss) }
-        HDivider()
-        LinkRow("phone", Blue, tr("صفحه‌ی برنامه در بازار", "App page on Bazaar"), null, "ic_bazaar_page") {
+        HDivider(78.dp)
+        LinkRow("phone", Blue, tr("صفحه‌ی برنامه در بازار", "App page on Bazaar"), null, "ic_bazaar_page", true) {
             openBazaar(ctx, Intent.ACTION_VIEW, "bazaar://details?id=" + ctx.packageName, miss)
         }
-        HDivider()
-        LinkRow("apps", Green, tr("برنامه‌های دیگر ما", "More apps from us"), null, "ic_bazaar_more") {
+        HDivider(78.dp)
+        LinkRow("apps", Green, tr("برنامه‌های دیگر ما", "More apps from us"), null, "ic_bazaar_more", true) {
             openBazaar(ctx, Intent.ACTION_VIEW, "bazaar://collection?slug=by_author&aid=931622196156", miss)
         }
     }
@@ -1713,12 +1795,12 @@ private val STEP = Regex("^([۰-۹0-9])\\)\\s*(.*)$")
 fun RichBody(body: String, c: Color) {
     val pal = LocalPal.current
     Column(
-        Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         for (line in body.split("\n")) {
             if (line.isBlank()) {
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(4.dp))
                 continue
             }
             val m = STEP.matchEntire(line)
@@ -1727,12 +1809,12 @@ fun RichBody(body: String, c: Color) {
                     NumBadge(m.groupValues[1], c)
                     Spacer(Modifier.width(10.dp))
                     Text(
-                        m.groupValues[2], color = pal.mute, fontSize = 14.sp, lineHeight = 24.sp,
+                        m.groupValues[2], color = pal.soft, fontSize = 14.sp, lineHeight = 24.sp,
                         modifier = Modifier.weight(1f)
                     )
                 }
             } else {
-                Text(line, color = pal.mute, fontSize = 14.sp, lineHeight = 26.sp)
+                Text(line, color = pal.soft, fontSize = 14.sp, lineHeight = 24.sp)
             }
         }
     }
@@ -1742,16 +1824,20 @@ fun RichBody(body: String, c: Color) {
 fun AccRow(kind: String, c: Color, title: String, body: String, startOpen: Boolean) {
     val pal = LocalPal.current
     var open by remember { mutableStateOf(startOpen) }
-    val rot by animateFloatAsState(if (open) 45f else 0f, label = "plus")
+    val rot by animateFloatAsState(if (open) 270f else 90f, label = "chev")
     Column(Modifier.fillMaxWidth()) {
         Row(
-            Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 16.dp, vertical = 14.dp),
+            Modifier.fillMaxWidth().clickable { open = !open }
+                .padding(horizontal = 16.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Badge(kind, c)
-            Spacer(Modifier.width(12.dp))
-            Text(title, color = pal.ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            Text("+", color = Blue, fontSize = 24.sp, modifier = Modifier.graphicsLayer { rotationZ = rot })
+            Badge(kind, c, 48.dp, 14.dp)
+            Spacer(Modifier.width(14.dp))
+            Text(
+                title, color = pal.ink, fontSize = 16.sp, lineHeight = 22.sp,
+                fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)
+            )
+            Chevron(rot, pal.mute.copy(alpha = 0.6f), 16.dp)
         }
         AnimatedVisibility(visible = open) {
             RichBody(body, c)
@@ -1771,7 +1857,7 @@ fun GuideTab() {
         Text(tr("آموزش کامل", "Complete guide"), color = pal.ink, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
         Group("") {
             TUTORIALS.forEachIndexed { i, t ->
-                if (i > 0) HDivider()
+                if (i > 0) HDivider(78.dp)
                 AccRow(t.k, cols[i % cols.size], if (en) t.te else t.tf, if (en) t.be else t.bf, i == 0)
             }
         }
@@ -1789,23 +1875,30 @@ fun ContactRow(
     label: String,
     value: String,
     copyLabel: String,
+    openIcon: String,
     openLabel: String,
     onCopy: () -> Unit,
     onOpen: () -> Unit
 ) {
     val pal = LocalPal.current
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.Top
     ) {
-        PicBadge(res, kind, c, 40.dp, 12.dp)
-        Spacer(Modifier.width(12.dp))
+        PicBadge(res, kind, c, 48.dp, 14.dp)
+        Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(label, color = pal.mute, fontSize = 12.sp)
-            Text(value, color = pal.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(label, color = pal.soft, fontSize = 12.sp, lineHeight = 16.sp)
+            Text(
+                value, color = pal.ink, fontSize = 13.sp, lineHeight = 20.sp,
+                fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GlassBtn("copy", copyLabel, onCopy)
+                GlassBtn(openIcon, openLabel, onOpen)
+            }
         }
-        TextBtn(copyLabel) { onCopy() }
-        TextBtn(openLabel) { onOpen() }
     }
 }
 
@@ -1820,7 +1913,7 @@ fun SupportTab() {
     val openLabel = tr("باز کردن", "Open")
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Text(tr("پشتیبانی", "Support"), color = pal.ink, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
         Text(
@@ -1830,16 +1923,24 @@ fun SupportTab() {
             ),
             color = pal.mute, fontSize = 15.sp, lineHeight = 26.sp
         )
-        Group(tr("ارتباط با ما", "Contact us")) {
-            ContactRow("chat", Blue, "ic_rubika", tr("روبیکا", "Rubika"), CHANNEL_ID, copyLabel, openLabel,
+        Group(tr("ارتباط با ما", "Contact us"), 22.dp, true) {
+            ContactRow(
+                "chat", Blue, "ic_rubika", tr("روبیکا", "Rubika"), CHANNEL_ID,
+                copyLabel, "open", openLabel,
                 { copyText(ctx, CHANNEL_ID, copied) },
-                { openUrl(ctx, RUBIKA_URL, fail) })
-            HDivider()
-            ContactRow("chat", Green, "ic_vibe", tr("وایب", "Vibe"), CHANNEL_ID, copyLabel, openLabel,
+                { openUrl(ctx, RUBIKA_URL, fail) }
+            )
+            HDivider(78.dp)
+            ContactRow(
+                "chat", Green, "ic_vibe", tr("وایب", "Vibe"), CHANNEL_ID,
+                copyLabel, "open", openLabel,
                 { copyText(ctx, CHANNEL_ID, copied) },
-                { openUrl(ctx, VIBE_URL, fail) })
-            HDivider()
-            ContactRow("mail", Orange, "ic_gmail", tr("ایمیل", "Email"), SUPPORT_MAIL, copyLabel, tr("ارسال", "Send"),
+                { openUrl(ctx, VIBE_URL, fail) }
+            )
+            HDivider(78.dp)
+            ContactRow(
+                "mail", Orange, "ic_gmail", tr("ایمیل", "Email"), SUPPORT_MAIL,
+                copyLabel, "send", tr("ارسال", "Send"),
                 { copyText(ctx, SUPPORT_MAIL, copied) },
                 {
                     openIntent(
@@ -1848,7 +1949,8 @@ fun SupportTab() {
                             .putExtra(Intent.EXTRA_SUBJECT, subject),
                         fail
                     )
-                })
+                }
+            )
         }
         BazaarGroup()
         Text(tr("نشانگر موس، نسخه‌ی ۲٫۵", "Mouse Pointer, version 2.5"), color = pal.mute, fontSize = 12.sp)
